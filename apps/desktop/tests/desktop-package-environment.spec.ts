@@ -34,8 +34,9 @@ describe('Desktop local packaging configuration', () => {
       await writeFile(join(directory, '.env.linux'), 'DSH_DESKTOP_APP_ID=com.example.desktop\nDSH_DESKTOP_NPM_REGISTRY=https://registry.example.com\n')
       const selected = loadDesktopPackageEnvironment('linux', RELEASE, directory)
       validateDesktopPackageEnvironment(selected, target)
-      expect(() => validateDesktopPackageEnvironment({ ...selected, DOWNLOAD_TEST_ORIGIN: RELEASE.DOWNLOAD_TEST_ORIGIN }, target))
-        .toThrow('DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN')
+      expect(() => {
+        validateDesktopPackageEnvironment({ ...selected, DOWNLOAD_TEST_ORIGIN: RELEASE.DOWNLOAD_TEST_ORIGIN }, target)
+      }).toThrow('DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN')
     })
   })
 
