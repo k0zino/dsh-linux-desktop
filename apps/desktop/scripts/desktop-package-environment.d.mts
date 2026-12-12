@@ -1,11 +1,11 @@
 /** Select local test defaults or platform release settings without changing the caller's environment. */
 
 /**
- * Select local macOS test defaults without reading dotenv files or inheriting release settings.
+ * Select local unsigned build defaults without reading dotenv files or inheriting release settings.
  * @param environment Parent environment, retained for build tools and networking.
  * @returns Unsigned build environment with the standard application identifier and no update policy.
  */
-export function localMacOSPackageEnvironment(environment?: NodeJS.ProcessEnv): NodeJS.ProcessEnv
+export function localUnsignedPackageEnvironment(environment?: NodeJS.ProcessEnv): NodeJS.ProcessEnv
 
 /**
  * Read a machine preset when selected, otherwise the target's required dotenv; no ambient release fallback.
@@ -25,6 +25,15 @@ export function loadDesktopPackageEnvironment(
   appRoot?: string,
   options?: { unsigned?: boolean, prepareOnly?: boolean },
 ): NodeJS.ProcessEnv
+
+/**
+ * Identify Linux packages built without a deployment or update policy.
+ * @param platform Target operating system.
+ * @param environment File-owned packaging settings.
+ * @param unsigned Whether to build the upstream unsigned AppImage.
+ * @returns Whether to use community packaging instead of release settings.
+ */
+export function isCommunityLinuxPackage(platform: string, environment: NodeJS.ProcessEnv, unsigned?: boolean): boolean
 
 /**
  * Validate the packaging mode before preparation without invoking a token or Apple's services.

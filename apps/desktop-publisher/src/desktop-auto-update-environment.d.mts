@@ -34,6 +34,7 @@ export interface DesktopAutoUpdateConfig {
 
 /** Public updater URL and private COS destination for one upload target. */
 export interface DesktopUploadConfig extends DesktopAutoUpdateConfig {
+  readonly target: DesktopAutoUpdateTarget
   readonly bucket: string
   readonly secretIdEnvName: string
   readonly secretKeyEnvName: string

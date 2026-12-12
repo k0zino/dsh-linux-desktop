@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-A community Linux port of the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) desktop app. The upstream desktop packaging only targets macOS and Windows; this repo builds on the upstream sources (MIT license) and adds a complete **Linux x86_64** packaging pipeline that produces **deb / rpm / pacman / AppImage** artifacts.
+A community build of the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) desktop app for **Linux x86_64**. This repository extends upstream’s Linux AppImage packaging with **deb, rpm and pacman** packages, desktop integration and a signed APT repository.
 
 ## Installation
 
@@ -35,7 +35,7 @@ The repository currently carries `amd64` packages and follows every published Li
 
 Requirements:
 
-- Linux x86_64, Node `^22.19 || >=24`, pnpm (bundled with corepack)
+- Linux x86_64, Node `^24.22.3 || >=26.13.1` and the pnpm version pinned in [package.json](package.json)
 - Building `.rpm` requires `rpmbuild`. Arch distributions ship `rpm-tools`; on Debian-based systems the package is `rpm`. Without root access you can unpack the distribution's `rpm`/`librpm*`/`debugedit` packages into a user directory and point `PATH` / `LD_LIBRARY_PATH` / `RPM_CONFIGDIR` at it
 - Building `.pacman` requires `bsdtar` (the `libarchive-tools` package on Debian-based systems, likewise unpackable into a user directory)
 - Building `.deb` requires the system `dpkg`; every other packaging tool is bundled with electron-builder and needs no system install
@@ -48,33 +48,28 @@ git clone https://github.com/k0zino/dsh-linux-desktop.git
 cd dsh-linux-desktop
 pnpm install
 
-# 打包配置：创建 apps/desktop/.env.linux，内容如下
-#   DSH_DESKTOP_APP_ID=com.deepseek.harness
-#   # 可选：npm 镜像，加速内嵌运行时安装
-#   # DSH_DESKTOP_NPM_REGISTRY=https://registry.npmmirror.com
+if [ ! -e apps/desktop/.env.linux ]; then
+  echo 'DSH_DESKTOP_APP_ID=com.deepseek.harness' > apps/desktop/.env.linux
+fi
 
 pnpm --dir apps/desktop run package:linux:x64
 ```
 
-Artifacts land in `apps/desktop/.desktop-build/targets/linux-x64/artifacts/`; the sibling `linux-unpacked/` is a directly runnable no-install build. A full build takes about 5~10 minutes and includes real smoke tests against the packaged tree (starting the Host, loading the frontend, converting DOCX/XLSX/PPTX to PDF).
+For the four community formats, leave `DSH_PACKAGING_PRESET` unset and keep only the app ID and optional `DSH_DESKTOP_NPM_REGISTRY` in `.env.linux`. Update settings or a preset select the [upstream AppImage workflow](apps/desktop/packaging/README.md#choose-a-build). `--unsigned` builds the upstream local AppImage.
+
+Community packages land in `apps/desktop/.desktop-build/targets/linux-x64/artifacts/`. Run `linux-unpacked/deepseek-harness` there to try the application without installing it. Packaging checks the assembled runtime, including image processing and Office conversion.
 
 ## Changes relative to upstream
 
-Changes stay a linear diff against upstream master, so rebasing is easy. Most live under `apps/desktop/`; the shared caption naming also touches `packages/client/`:
-
-1. **The full linux-x64 target pipeline**: `desktop-build-paths.mjs` / `package-target.ts` / `electron-builder-config.mjs` / `desktop-package-environment.mjs` and friends register the linux target, the four packaging formats, and a local-only release policy (no signing, no auto-update).
-2. **sharp swapped for the WASM backend** (`installSharpWasmBackend` in `prepare-dsh.ts`): native sharp deterministically segfaults on decode under Electron on Linux, so packaging stages `@img/sharp-wasm32` from the registry and removes the native binaries.
-3. **ASAR probe fix** (`patchLibreOfficeAsarProbe` in `prepare-dsh.ts`): Electron's asar patch makes `lstatSync(p, { throwIfNoEntry: false })` return `null` instead of `undefined` for paths missing from the archive, so `@deepseek-ai/libreoffice-kit` misread "no native engine installed on Linux" as "corrupt engine package" and could not fall back to the WASM engine. Materialization rewrites the probe to `Boolean(lstatSync(...))`.
-4. **NODE_PATH leak fix** (`smoke-prepared-runtime.ts`): clears the `NODE_PATH` tsx injects, so the smoke process cannot pick up native modules from the build repository (this fix applies to macOS/Windows too).
-5. **Icons and desktop integration**: `resources/icons/` provides 16~1024 multi-size icons, and `desktopName` + `syncDesktopName` associate running windows with the .desktop entry; X11 additionally sets the runtime `BrowserWindow` icon.
-6. **Client identity reporting constraint**: the DeepSeek platform backend validates an allowlist for the `x-client-platform` request header and does not accept `desktop-linux` — otherwise sign-in is rejected with 422 at `auth_exchange`. The Linux port therefore keeps the upstream values (`web` on the Host side, `desktop-mac` for embedded pages) unchanged.
-7. **Build version discovery fix** (`desktop-build-version-discovery.ts`): the local index scan for `--build-version auto` previously only recognized mac/win artifact names (`.exe/.dmg/.zip`), so Linux artifacts (`.AppImage/.deb/.rpm/.pacman`) were miscounted and a taken index could be reissued; the Linux target also no longer queries the macOS update bucket by mistake.
-8. **Native desktop caption**: the Linux main window is frameless and draws the same 40 DIP caption row as Windows, so Electron renders rounded corners and the desktop's own system-themed window controls. The caption carries the localized Application/Edit menus (a frameless window has no native menu bar); the menu model remains registered, so KDE's global menu keeps reading it over D-Bus.
+1. **Packaging**: `--build-version auto` numbers community builds from existing local artifacts in all four formats. Community builds write no updater release record.
+2. **Runtime checks**: smoke tests clear `NODE_PATH` to avoid loading modules from the build workspace. For non-ASCII build paths on Linux, the packaged check uses a temporary copy of the unpacked application.
+3. **Desktop integration**: multi-size icons and the `.desktop` entry associate running windows with the launcher. X11 also uses a window icon.
+4. **Title bar**: the Linux window uses a 40-DIP caption with native window controls and localized Application and Edit menus. KDE can also read the menu over D-Bus.
 
 ## Known limitations
 
-- `linux-x64` only; ARM64 Linux is not done (both the upstream engine packages and the Electron targets need extra adaptation).
-- Linux builds are local: no code signing and no in-app auto-update feed. Debian/Ubuntu users can subscribe to the APT repository; other formats need manual updates.
+- The community packaging target is `linux-x64` only.
+- Community builds have no code signing or in-app update feed. Debian/Ubuntu users can subscribe to the APT repository; other formats need manual updates.
 - Tested only on glibc distributions; musl (Alpine etc.) is not covered.
 
 ## License

@@ -90,12 +90,8 @@ describe('desktop build version discovery', () => {
       .resolves.toBe(`${PRERELEASE}.${DATE}.3`)
   })
 
-  it('reads Linux artifact names too', async () => {
-    const artifactsRoot = await artifactsWith([
-      `deepseek-harness-${PRERELEASE}.${DATE}.3-linux-x64.AppImage`,
-      `deepseek-harness-${PRERELEASE}.${DATE}.3-linux-x64.deb`,
-      `deepseek-harness-${PRERELEASE}.${DATE}.3-linux-x64.pacman`,
-    ])
+  it.each(['x86_64.AppImage', 'amd64.deb', 'x86_64.rpm', 'x64.pacman'])('counts Linux artifacts ending in %s', async (suffix) => {
+    const artifactsRoot = await artifactsWith([`deepseek-harness-${PRERELEASE}.${DATE}.3-linux-${suffix}`])
     await expect(suggestDesktopBuildVersion({ productVersion: PRERELEASE, target: 'linux-x64', environment: {}, date: DATE, artifactsRoot }))
       .resolves.toBe(`${PRERELEASE}.${DATE}.4`)
   })

@@ -19,9 +19,16 @@ describe('desktop package target', () => {
     expect(resolveDesktopPackageTarget('win-x64', 'win32', 'x64')).toMatchObject({
       platform: 'win32', arch: 'x64', builderPlatform: '--win', builderArch: '--x64',
     })
-    expect(resolveDesktopPackageTarget('linux-x64', 'linux', 'x64')).toMatchObject({
+  })
+
+  it('selects the Linux x64 builder on a Linux x64 host', () => {
+    const invocation = parseDesktopPackageInvocation([], 'linux', 'x64')
+    expect(invocation.unsigned).toBe(false)
+    expect(invocation.target).toMatchObject({
       platform: 'linux', arch: 'x64', builderPlatform: '--linux', builderArch: '--x64',
     })
+    expect(desktopElectronBuilderArguments(invocation.target, false)).toContain('--linux')
+    expect(desktopElectronBuilderArguments(invocation.target, true)).toContain('--dir')
   })
 
   it('allows an Apple Silicon host to build the Intel target through Rosetta', () => {
