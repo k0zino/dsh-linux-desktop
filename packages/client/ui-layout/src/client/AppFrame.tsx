@@ -1,18 +1,7 @@
 /**
- * Three-column shell frame, registered into the built-in 'root' slot (the web
- * shell renders only 'root'). Owns the grid tracks (sidebar | center |
- * rightbar), the drag handles (pointer capture + rAF throttle), the column
- * solve (columns.ts), and the child-slot render decisions: the sidebar slot
- * receives live parameters from that solve. The root-scoped main slot selects
- * the Conversation or a global panel. Each column occupant owns its Session
- * binding and reports the geometry it needs.
- *
- * The right column is a track, not a box: its occupant draws its panel anchored
- * to the frame's right edge at the resolved normal width, and the
- * track only decides whether the centre makes room for it. The occupant reports
- * shown/track/fullscreen through `ctx.layout`; fullscreen keeps the reported
- * track but hides the outer resize handle. Everything arrives through the framework
- * shares — zero cordis or framework imports, zero self-made hooks.
+ * Computes the frame's grid and resize handles. Each column owns its Session binding. The right track
+ * reserves space for the independently positioned panel and can stay reserved during fullscreen.
+ * @see [Understand the implementation](../../README.md#understand-the-implementation)
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -189,8 +178,8 @@ export function AppFrame({
   }, [actions])
 
   const narrow = viewport < SIDEBAR_AUTO_COLLAPSE
-  const desktopTitlebar = document.documentElement.hasAttribute('data-desktop-titlebar')
-  const drawer = sidebarOccupied && viewport < SIDEBAR_DRAWER_BREAKPOINT && !desktopTitlebar
+  const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
+  const drawer = sidebarOccupied && viewport < SIDEBAR_DRAWER_BREAKPOINT && !windowsTitlebar
   const centeredSidebar = foldedLandscape && viewport >= SIDEBAR_DRAWER_BREAKPOINT
   const sidebarCollapsed = !sidebarOccupied || (narrow ? !layoutInfo.narrowExpanded : layoutInfo.sidebar === 0)
   const drawerOpen = drawer && !sidebarCollapsed
@@ -204,9 +193,9 @@ export function AppFrame({
     : layoutInfo.sidebar === 0 ? SIDEBAR_DEFAULT : layoutInfo.sidebar
   const rightbarPreference = layoutInfo.rightbar ?? viewport * RIGHTBAR_DEFAULT_RATIO
   // Desktop reopen controls occupy the frame's shell.leading seat (macOS) or
-  // the desktop caption row; neither platform keeps an icon rail.
+  // the Windows caption row; neither platform keeps an icon rail.
   const darwin = document.documentElement.dataset.platform === 'darwin'
-  const collapsedWidth = !sidebarOccupied || drawer || darwin || desktopTitlebar ? 0 : SIDEBAR_COLLAPSED
+  const collapsedWidth = !sidebarOccupied || drawer || darwin || windowsTitlebar ? 0 : SIDEBAR_COLLAPSED
   // Opening on a narrow frame collapses the left sidebar. Eligibility must
   // include that space before the occupant's first shown report arrives.
   const normal = computeColumns(
@@ -228,14 +217,8 @@ export function AppFrame({
   // Track-level transitions pause for the whole gesture: eased tracks would
   // detach the column edge from the pointer (AppFrame.module.css).
   const [dragging, setDragging] = useState(false)
-  // Track easing is scoped to discrete open/close and fold changes: data-animating
-  // goes up when the sidebar presentation or the rightbar track flips and comes down
-  // at transition end (timeout as the reduced-motion/covered-frame fallback).
-  // Steady-state viewport updates stay instant (AppFrame.module.css), and so
-  // does a toggle arriving together with a viewport change — that is the
-  // responsive auto-collapse firing mid window-resize, where easing would
-  // chase the live window edge. The counter restarts the settle window when a
-  // re-toggle interrupts a running transition.
+  // Animate discrete toggles only. A simultaneous viewport change indicates responsive collapse and
+  // must track resizing immediately. Restart the fallback timer when another toggle interrupts.
   const [animating, setAnimating] = useState(0)
   const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
   const previousToggle = useRef(trackToggle)
@@ -313,8 +296,8 @@ export function AppFrame({
       ref={frameRef}
       className={css.frame}
       style={{
-        ...(desktopTitlebar
-          ? { '--dsh-desktop-sidebar-width': `${cols.sidebar}px` } : {}),
+        ...(windowsTitlebar
+          ? { '--dsh-windows-sidebar-width': `${cols.sidebar}px` } : {}),
         gridTemplateColumns:
           `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
       }}

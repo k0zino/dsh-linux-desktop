@@ -108,12 +108,12 @@
    this outer panel declares no additional region. */
 
 /* Windows keeps caption controls above fullscreen file and terminal panels. */
-:global([data-desktop-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] {
-  max-width: calc(100vw - var(--dsh-desktop-sidebar-width));
+:global([data-windows-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] {
+  max-width: calc(100vw - var(--dsh-windows-sidebar-width));
 }
 
-:global([data-desktop-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-column='0'][data-dockkit-pane]) {
-  border-radius: var(--dsh-desktop-content-radius) 0 0 0;
+:global([data-windows-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-column='0'][data-dockkit-pane]) {
+  border-radius: var(--dsh-windows-content-radius) 0 0 0;
   corner-shape: round;
 }
 

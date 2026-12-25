@@ -143,7 +143,7 @@ it('stacks font fields at narrow widths while keeping font-size controls on the 
       expect(await fontEndSeparators(expander)).toBe(0)
       await expander.click()
       await page.evaluate((platform) => {
-        document.documentElement.toggleAttribute('data-desktop-titlebar', platform === 'win32')
+        document.documentElement.toggleAttribute('data-windows-titlebar', platform === 'win32')
         if (platform === 'darwin') document.documentElement.setAttribute('data-platform', platform)
       }, platform)
 

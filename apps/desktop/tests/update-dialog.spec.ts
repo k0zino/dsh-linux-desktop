@@ -15,6 +15,7 @@ const fixture = await vi.hoisted(async () => {
     readonly isFocused = vi.fn(() => true)
     readonly contentView = { addChildView: vi.fn(), removeChildView: vi.fn() }
     readonly webContents = Object.assign(new EventEmitter(), { focus: vi.fn() })
+    isFullScreen() { return false }
     getContentBounds() { return { x: 10, y: 20, width: 900, height: 650 } }
     isDestroyed() { return this.destroyed }
     destroy() { this.destroyed = true; this.emit('closed') }

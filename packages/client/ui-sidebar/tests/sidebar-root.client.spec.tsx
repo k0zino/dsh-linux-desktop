@@ -496,6 +496,10 @@ it('keeps the macOS sidebar toggle in its top strip', () => {
   expect(screen.getByTestId('custom-brand-mark')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'New session' }))
   expect(shell.trackEntryClick).toHaveBeenCalledExactlyOnceWith({ menu_name: 'new_session', position: 'sidebar' })
+  expect(document.querySelector('[data-window-drag]')?.className).toContain('topStrip')
+  cleanup()
+  mountShell({ collapsed: true, width: 0 })
+  expect(document.querySelector('[class*="topStrip"]')?.hasAttribute('data-window-drag')).toBe(false)
 })
 
 it('wires the shell.leading controls to the shared sidebar actions', () => {
@@ -533,10 +537,10 @@ it.each([undefined, 'darwin', 'win32'] as const)('shows the collapsed-header New
 })
 
 describe('Windows caption New Session analytics', () => {
-  afterEach(() => { document.documentElement.removeAttribute('data-desktop-titlebar') })
+  afterEach(() => { document.documentElement.removeAttribute('data-windows-titlebar') })
 
   it('reports the collapsed caption New Session as a titlebar click', () => {
-    document.documentElement.setAttribute('data-desktop-titlebar', '')
+    document.documentElement.setAttribute('data-windows-titlebar', '')
     const b = mountShell({ collapsed: true, width: 0 })
     fireEvent.click(screen.getByRole('button', { name: 'New session' }))
     expect(b.startSession).toHaveBeenCalledOnce()
@@ -544,7 +548,7 @@ describe('Windows caption New Session analytics', () => {
   })
 
   it('reports the expanded brand and New Session button as sidebar clicks', () => {
-    document.documentElement.setAttribute('data-desktop-titlebar', '')
+    document.documentElement.setAttribute('data-windows-titlebar', '')
     const b = mountShell()
     const starters = screen.getAllByRole('button', { name: 'New session' })
     expect(starters).toHaveLength(2)
@@ -558,7 +562,7 @@ describe('Windows caption New Session analytics', () => {
 })
 
 describe('Windows caption tooltips', () => {
-  afterEach(() => { document.documentElement.removeAttribute('data-desktop-titlebar') })
+  afterEach(() => { document.documentElement.removeAttribute('data-windows-titlebar') })
 
   const hover = (button: HTMLElement): void => {
     fireEvent.pointerEnter(button)
@@ -569,7 +573,7 @@ describe('Windows caption tooltips', () => {
     'drops the sidebar toggle bubble below the caption (collapsed=%s)',
     (collapsed) => {
       vi.useFakeTimers()
-      document.documentElement.setAttribute('data-desktop-titlebar', '')
+      document.documentElement.setAttribute('data-windows-titlebar', '')
       mountShell({ collapsed, width: collapsed ? 0 : 300 })
       hover(screen.getByRole('button', { name: collapsed ? 'Open sidebar' : 'Collapse sidebar' }))
       expect(screen.getByRole('tooltip').getAttribute('data-side')).toBe('bottom')
@@ -578,7 +582,7 @@ describe('Windows caption tooltips', () => {
 
   it('drops the collapsed New Session bubble below the caption as well', () => {
     vi.useFakeTimers()
-    document.documentElement.setAttribute('data-desktop-titlebar', '')
+    document.documentElement.setAttribute('data-windows-titlebar', '')
     mountShell({ collapsed: true, width: 0 })
     hover(screen.getByRole('button', { name: 'New session' }))
     expect(screen.getByRole('tooltip').getAttribute('data-side')).toBe('bottom')

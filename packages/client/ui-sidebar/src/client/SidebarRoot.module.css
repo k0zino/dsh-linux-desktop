@@ -39,61 +39,61 @@
 }
 
 /* The brand stays in the sidebar; fixed caption controls survive zero-width collapse. */
-:global([data-desktop-titlebar]) .root .logoRow {
+:global([data-windows-titlebar]) .root .logoRow {
   height: 40px;
   margin: 0;
   padding: 0;
 }
 
-:global([data-desktop-titlebar]) .toggle {
+:global([data-windows-titlebar]) .toggle {
   position: fixed;
-  top: calc((var(--dsh-desktop-titlebar-height) - 28px) / 2);
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
   left: 12px;
   z-index: 30;
   -webkit-app-region: no-drag;
 }
 
-:global([data-desktop-titlebar]) .root.collapsed .logoRow {
+:global([data-windows-titlebar]) .root.collapsed .logoRow {
   height: 0;
 }
 
-:global([data-desktop-titlebar]) .root:not(.collapsed) .brand {
+:global([data-windows-titlebar]) .root:not(.collapsed) .brand {
   padding-left: 8px;
 }
 
-:global([data-desktop-titlebar]) .brandIdentity {
+:global([data-windows-titlebar]) .brandIdentity {
   transform: translateY(1px);
 }
 
-:global([data-desktop-titlebar]) .brandMark {
+:global([data-windows-titlebar]) .brandMark {
   transform: translateX(1px);
 }
 
-:global([data-desktop-titlebar]) .brandName {
+:global([data-windows-titlebar]) .brandName {
   font-weight: 400;
 }
 
-:global([data-desktop-titlebar]) .root.collapsed {
+:global([data-windows-titlebar]) .root.collapsed {
   padding: 0;
 }
 
-:global([data-desktop-titlebar]) .root:not(.collapsed) .newSessionRow {
+:global([data-windows-titlebar]) .root:not(.collapsed) .newSessionRow {
   margin-top: 6px;
 }
 
-:global([data-desktop-titlebar]) .collapsed .panelList,
-:global([data-desktop-titlebar]) .collapsed .regionArea,
-:global([data-desktop-titlebar]) .collapsed .footArea {
+:global([data-windows-titlebar]) .collapsed .panelList,
+:global([data-windows-titlebar]) .collapsed .regionArea,
+:global([data-windows-titlebar]) .collapsed .footArea {
   display: none;
 }
 
-:global(html[data-desktop-titlebar]:has([data-sidebar-collapsed='true'])) {
-  --dsh-desktop-menu-start: 84px;
+:global(html[data-windows-titlebar]:has([data-sidebar-collapsed='true'])) {
+  --dsh-windows-menu-start: 84px;
 }
 
-:global([data-desktop-titlebar]) .collapsed .newSession {
+:global([data-windows-titlebar]) .collapsed .newSession {
   position: fixed;
-  top: calc((var(--dsh-desktop-titlebar-height) - 28px) / 2);
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
   left: 48px;
   margin: 0;
   padding: 0;
@@ -102,20 +102,20 @@
   -webkit-app-region: no-drag;
 }
 
-:global([data-desktop-titlebar]) .railIn .iconButton,
-:global([data-desktop-titlebar]) .railIn .newSession {
+:global([data-windows-titlebar]) .railIn .iconButton,
+:global([data-windows-titlebar]) .railIn .newSession {
   animation: none;
 }
 
-:global([data-desktop-titlebar]) .collapsed .toggle,
-:global([data-desktop-titlebar]) .collapsed .newSession {
+:global([data-windows-titlebar]) .collapsed .toggle,
+:global([data-windows-titlebar]) .collapsed .newSession {
   width: 28px;
   height: 28px;
   border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-secondary);
 }
 
-:global([data-desktop-titlebar]) .collapsed .toggle .panelIcon {
+:global([data-windows-titlebar]) .collapsed .toggle .panelIcon {
   display: inline;
 }
 

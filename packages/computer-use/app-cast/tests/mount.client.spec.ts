@@ -25,9 +25,9 @@ const viewport = { width: window.innerWidth, height: window.innerHeight }
 
 afterEach(() => {
   localStorage.clear()
-  root.removeAttribute('data-desktop-titlebar')
+  root.removeAttribute('data-windows-titlebar')
   root.removeAttribute('data-fullscreen')
-  root.style.removeProperty('--dsh-desktop-titlebar-height')
+  root.style.removeProperty('--dsh-windows-titlebar-height')
   Object.assign(window, { innerWidth: viewport.width, innerHeight: viewport.height })
 })
 
@@ -52,12 +52,15 @@ async function fixture(failRegistration = false) {
   remote.remote.appCast.retry.mockResolvedValue(ok(undefined))
   const openItem = vi.fn()
   ctx.provide('pluginNavigation', { openItem, openList: vi.fn() })
-  ctx.provide('remote.appCast', remote.remote.appCast)
+  ctx.provide('remote:appCast', remote.remote.appCast)
   const generation = createSnapshotStore<ConnectionGeneration | undefined>(generationOf(1))
   ctx.provide('connection', { generation } as Partial<ConnectionHandle> as ConnectionHandle)
   const mounted = createSnapshotStore<SessionId | undefined>(first)
   ctx.provide('sidebarRight', { mounted } as Partial<Context['sidebarRight']> as Context['sidebarRight'])
-  const rx = { onEvent: vi.fn(() => () => {}), mount: vi.fn(() => () => {}), close: vi.fn(async () => {}) }
+  const rx = {
+    closed: Promise.resolve('closed' as const), close: vi.fn(async () => {}),
+    onEvent: vi.fn(() => () => {}), mount: vi.fn(() => () => {}),
+  }
   const connect = vi.fn(() => rx as Partial<FrameRx> as FrameRx)
   ctx.provide('frameForwarding', { connect, discardReason: vi.fn() })
   ctx.provide('locale', new LocaleRuntime(ctx))
@@ -128,23 +131,23 @@ it('places a panel for each window accessed in the on-screen Session and closes 
   } finally { await f.ctx.fiber.dispose() }
 })
 
-it('reads the viewport below the Desktop caption and follows window resizes', async () => {
-  root.setAttribute('data-desktop-titlebar', '')
-  root.style.setProperty('--dsh-desktop-titlebar-height', '40px')
+it('reads the viewport below the Windows caption and follows window resizes', async () => {
+  root.setAttribute('data-windows-titlebar', '')
+  root.style.setProperty('--dsh-windows-titlebar-height', '32px')
   const f = await fixture()
   try {
     await f.mount()
     const bounds = () => f.layer().hooks.floats.getSnapshot().bounds
-    expect(bounds()).toEqual({ top: 60, ...viewport })
+    expect(bounds()).toEqual({ top: 52, ...viewport })
     root.setAttribute('data-fullscreen', '')
     window.dispatchEvent(new Event('resize'))
     expect(bounds().top).toBe(20)
     root.removeAttribute('data-fullscreen')
-    root.style.removeProperty('--dsh-desktop-titlebar-height')
+    root.style.removeProperty('--dsh-windows-titlebar-height')
     Object.assign(window, { innerWidth: 900, innerHeight: 700 })
     window.dispatchEvent(new Event('resize'))
     expect(bounds()).toEqual({ top: 20, width: 900, height: 700 })
-    root.removeAttribute('data-desktop-titlebar')
+    root.removeAttribute('data-windows-titlebar')
     window.dispatchEvent(new Event('resize'))
     expect(bounds().top).toBe(0)
   } finally { await f.ctx.fiber.dispose() }
