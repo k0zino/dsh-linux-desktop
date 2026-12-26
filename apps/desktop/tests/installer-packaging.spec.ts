@@ -24,6 +24,8 @@ describe('installer preparation preserves application dependencies', () => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     const config = createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.example.desktop' }, 'linux', 'x64')
     expect(config).toMatchObject({ linux: { target: ['deb', 'rpm', 'pacman', 'AppImage'], syncDesktopName: true } })
+    expect(config.pacman.depends).toContain('libappindicator')
+    expect(config.pacman.depends).not.toContain('libappindicator-gtk3')
     expect(config.directories.output).toMatch(/[/\\]linux-x64[/\\]artifacts$/u)
     expect(config.publish).toBeNull()
     expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')

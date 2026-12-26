@@ -276,7 +276,12 @@ export function createElectronBuilderConfig(
     },
     deb: { maintainer: 'DeepSeek AI', packageName: 'deepseek-harness' },
     rpm: { maintainer: 'DeepSeek AI', packageName: 'deepseek-harness' },
-    pacman: { maintainer: 'DeepSeek AI', packageName: 'deepseek-harness' },
+    pacman: {
+      maintainer: 'DeepSeek AI',
+      packageName: 'deepseek-harness',
+      // Arch ships Ayatana indicators as `libappindicator` (no `-gtk3` suffix).
+      depends: ['c-ares', 'ffmpeg', 'gtk3', 'http-parser', 'libevent', 'libvpx', 'libxslt', 'libxss', 'minizip', 'nss', 're2', 'snappy', 'libnotify', 'libappindicator'],
+    },
     nsis: {
       uninstallDisplayName: '${productName}',
       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
