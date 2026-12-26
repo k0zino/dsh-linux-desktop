@@ -35,8 +35,21 @@ it('distinguishes missing files from absent fields without creating a file durin
       channel: { kind: 'absent' },
       channelUnlocked: { kind: 'absent' },
       allowTestAuthPopupWindow: { kind: 'absent' },
+      linuxNativeFrame: { kind: 'absent' },
     },
   })
+})
+
+it('reads the Linux native frame switch independently from tray and update preferences', async () => {
+  const { root, file } = await fixture('{"version":"1","linuxTrayEnabled":false,"linuxNativeFrame":true}')
+  expect(await file.read()).toMatchObject({
+    kind: 'ready',
+    fields: {
+      linuxTrayEnabled: { kind: 'valid', value: false },
+      linuxNativeFrame: { kind: 'valid', value: true },
+    },
+  })
+  expect(await readDesktopSettings(root)).toMatchObject({ linuxTrayEnabled: false, linuxNativeFrame: true })
 })
 
 it.each([

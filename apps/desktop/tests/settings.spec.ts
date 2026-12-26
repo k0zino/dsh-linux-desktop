@@ -23,7 +23,9 @@ it('creates a discoverable version 1 default file on first launch without touchi
   const { userData, path } = fixture()
   rmSync(join(userData, 'desktop'), { recursive: true })
   writeFileSync(join(userData, 'keybindings.json'), 'existing shortcuts\n')
-  expect(await readDesktopSettings(userData)).toEqual({ linuxTrayEnabled: true, updates: { allowTestAuthPopupWindow: false } })
+  expect(await readDesktopSettings(userData)).toEqual({
+    linuxTrayEnabled: true, linuxNativeFrame: false, updates: { allowTestAuthPopupWindow: false },
+  })
   expect(readFileSync(path, 'utf8')).toBe('{\n  "version": "1",\n  "updates": {\n    "allowTestAuthPopupWindow": false,\n    "channel": "stable"\n  }\n}\n')
   expect(readFileSync(join(userData, 'keybindings.json'), 'utf8')).toBe('existing shortcuts\n')
 })
@@ -99,7 +101,9 @@ it('keeps valid update preferences when the invalid tray setting warning fails',
   const { userData, path } = fixture()
   writeFileSync(path, '{"version":"1","linuxTrayEnabled":"false","updates":{"allowTestAuthPopupWindow":true}}')
   vi.mocked(console.warn).mockImplementation(() => { throw new Error('output unavailable') })
-  expect(await readDesktopSettings(userData)).toEqual({ linuxTrayEnabled: true, updates: { allowTestAuthPopupWindow: true } })
+  expect(await readDesktopSettings(userData)).toEqual({
+    linuxTrayEnabled: true, linuxNativeFrame: false, updates: { allowTestAuthPopupWindow: true },
+  })
   expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('linuxTrayEnabled'))
 })
 
@@ -109,4 +113,24 @@ it('leaves legacy settings untouched when the tray preference is invalid', async
   writeFileSync(path, raw)
   expect((await readDesktopSettings(userData)).linuxTrayEnabled).toBe(true)
   expect(readFileSync(path, 'utf8')).toBe(raw)
+})
+
+it('reads the Linux native frame switch independently and defaults it off', async () => {
+  const { userData, path } = fixture()
+  writeFileSync(path, '{"version":"1","linuxTrayEnabled":false,"linuxNativeFrame":true}')
+  expect(await readDesktopSettings(userData)).toEqual({
+    linuxTrayEnabled: false, linuxNativeFrame: true, updates: { allowTestAuthPopupWindow: false },
+  })
+  writeFileSync(path, '{"version":"1","linuxNativeFrame":false}')
+  expect((await readDesktopSettings(userData)).linuxNativeFrame).toBe(false)
+})
+
+it('keeps valid Linux preferences when the native frame setting is invalid', async () => {
+  const { userData, path } = fixture()
+  writeFileSync(path, '{"version":"1","linuxTrayEnabled":false,"linuxNativeFrame":"true","updates":{"allowTestAuthPopupWindow":true}}')
+  vi.mocked(console.warn).mockImplementation(() => { throw new Error('output unavailable') })
+  expect(await readDesktopSettings(userData)).toEqual({
+    linuxTrayEnabled: false, linuxNativeFrame: false, updates: { allowTestAuthPopupWindow: true },
+  })
+  expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('linuxNativeFrame'))
 })

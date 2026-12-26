@@ -48,7 +48,7 @@
 :global([data-windows-titlebar]) .toggle {
   position: fixed;
   top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
-  left: 12px;
+  left: calc(12px + var(--dsh-windows-controls-left, 0px));
   z-index: 30;
   -webkit-app-region: no-drag;
 }
@@ -94,7 +94,7 @@
 :global([data-windows-titlebar]) .collapsed .newSession {
   position: fixed;
   top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
-  left: 48px;
+  left: calc(48px + var(--dsh-windows-controls-left, 0px));
   margin: 0;
   padding: 0;
   border: none;

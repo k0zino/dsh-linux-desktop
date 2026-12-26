@@ -10,11 +10,9 @@ Linux 主窗口沿用原生 GTK 边框时，应用上方会多出一条采用 GT
 
 ## Decision
 
-在 KDE Plasma 上，Linux 主窗口和欢迎窗口保留 Plasma 原生的服务端标题栏、窗口按钮和描边，关闭请求走原生退出流程。其他 Linux 桌面上，主窗口采用无边框窗口（`frame: false`、`autoHideMenuBar: true`），顶栏高度与 Windows 相同，为 40 DIP；`preload-caption.ts` 发布共享的 `data-windows-titlebar` 标记和 `--dsh-windows-titlebar-height`，布局、侧栏、全屏面板、设置、主题、dockkit 和 app-cast 通过 `--dsh-windows-content-radius`、`--dsh-windows-sidebar-width` 和 `--dsh-windows-menu-start` 读取它。macOS 保留其内嵌红绿灯按钮。
+在包括 KDE Plasma 在内的所有 Linux 桌面上，Linux 主窗口和欢迎窗口默认采用无边框窗口，顶栏高度与 Windows 相同，为 40 DIP，并使用 Electron 的 Linux Window Controls Overlay（WCO）。`preload-caption.ts` 发布共享的 `data-windows-titlebar` 标记和 `--dsh-windows-titlebar-height`；布局、侧栏、全屏面板、设置、主题、dockkit 和 app-cast 通过 `--dsh-windows-content-radius`、`--dsh-windows-sidebar-width` 和 `--dsh-windows-menu-start` 读取它。Electron 43+ 为 WCO 遵循桌面的按钮顺序、可见性和左右布局；Electron 44 使用 Freedesktop 符号图标，在 KDE Plasma 上采用 Breeze 样式，其他桌面采用 Adwaita。preload 将实测的覆盖按钮左右占位发布为 `--dsh-windows-controls-left` 和 `--dsh-windows-controls-right`，使顶栏菜单和侧栏开关避开左侧按钮，并根据应用调色板同步覆盖层颜色。在 KDE Plasma 上，将 `desktop/settings.json` 的 `linuxNativeFrame` 设为 `true` 可改用 Plasma 原生的服务端标题栏、窗口按钮和描边，并让关闭请求走原生退出流程、跳过一体化顶栏（默认 `false`）。macOS 保留其内嵌红绿灯按钮。
 
-在 Linux 上，`linux-caption.ts` 在 Shadow DOM 中挂载最小化、最大化和关闭控件，`DESKTOP_IPC.linuxCaption` 将操作转发给主进程，`linuxMaximized` 将窗口状态发布回渲染器。Windows 保留原生覆盖控件，由 `preload-windows.ts` 测量颜色并通过 `DESKTOP_IPC.windowsAppearance` 发送。
-
-无边框 Linux 窗口没有原生菜单栏，因此 `preload-menu.ts` 在工作区发布 `[data-shell-overlay]` 后挂载“应用”和“编辑”入口，并在 Windows 和 Linux 上都调用 `DESKTOP_IPC.windowsMenu`。主进程校验发送方、frame、菜单名和锚点坐标。Linux 的编辑命令使用原生复制角色，以及直接选择终端内容的终端菜单（复制、粘贴、全选），不发送模拟按键；其他命令独立于自定义快捷键发送编辑按键。全屏状态转发包含 Linux，`update-overlay.ts` 在非全屏时让更新视图从 40 DIP 顶栏下方开始。
+无边框 Linux 窗口没有原生菜单栏，因此 `preload-menu.ts` 在工作区发布 `[data-shell-overlay]` 后挂载“应用”和“编辑”入口，并在 Windows 和 Linux 上都调用 `DESKTOP_IPC.windowsMenu`。主进程校验发送方、frame、菜单名和锚点坐标。Linux 的编辑命令使用原生复制角色，以及直接选择终端内容的终端菜单（复制、粘贴、全选），不发送模拟按键；其他命令独立于自定义快捷键发送编辑按键。全屏状态转发包含 Linux，`update-overlay.ts` 在非全屏时让更新视图从 40 DIP 顶栏下方开始。Windows 和 Linux 都会测量应用调色板以同步覆盖层颜色；Linux preload 还会预留 WCO 按钮区域，并跟踪最大化和全屏状态以控制暗色描边。
 
 ## Alternatives considered
 

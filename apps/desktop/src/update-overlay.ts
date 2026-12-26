@@ -27,6 +27,9 @@ type UpdateOwner = Pick<BrowserWindow, 'getContentBounds' | 'isFullScreen' | 'is
 export class DesktopUpdateOverlays {
   private readonly inputs = new WeakMap<object, { revision: number; active: number; readonly blocked: boolean }>()
 
+  /** @param nativeFrameEnabled - Whether the Linux setting opts into the KDE native frame. */
+  constructor(private readonly nativeFrameEnabled = false) {}
+
   /** @param parent - Product window. @returns Blocking state and attachment/release revision. */
   input(parent: Pick<BrowserWindow, 'isDestroyed'>): { readonly revision: number; readonly blocked: boolean } {
     const state = this.inputs.get(parent)
@@ -44,7 +47,7 @@ export class DesktopUpdateOverlays {
     } })
     const ownerContents = parent.webContents
     const contents = view.webContents
-    const nativeLinuxFrame = process.platform === 'linux' && usesNativeLinuxFrame()
+    const nativeLinuxFrame = process.platform === 'linux' && usesNativeLinuxFrame(process.env, this.nativeFrameEnabled)
     const input = this.inputs.get(parent) ?? { revision: 0, active: 0, get blocked() { return this.active > 0 } }
     this.inputs.set(parent, input)
     input.active++; input.revision++

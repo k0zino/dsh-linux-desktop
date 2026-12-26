@@ -46,7 +46,7 @@ export type DesktopSettingsField<T> =
   | { kind: 'valid'; value: T }
   | { kind: 'invalid'; error: DesktopSettingsFileError }
 
-type DesktopSettingsValues = DesktopUpdatePreferences & { linuxTrayEnabled: boolean }
+type DesktopSettingsValues = DesktopUpdatePreferences & { linuxTrayEnabled: boolean; linuxNativeFrame: boolean }
 type DesktopSettingsFields = { [K in keyof DesktopSettingsValues]: DesktopSettingsField<DesktopSettingsValues[K]> }
 
 /** File state and independent field results; a missing file is never implicitly created. */
@@ -68,6 +68,7 @@ function field<T>(schema: z.ZodType<T>, value: unknown, name: keyof DesktopSetti
 
 function hasInvalidField(fields: DesktopSettingsFields): boolean {
   return fields.linuxTrayEnabled.kind === 'invalid'
+    || fields.linuxNativeFrame.kind === 'invalid'
     || fields.allowTestAuthPopupWindow.kind === 'invalid'
     || fields.channel.kind === 'invalid'
     || fields.channelUnlocked.kind === 'invalid'
@@ -131,6 +132,7 @@ export class DesktopSettingsFile {
     const document = result.data
     return { kind: 'ready', document, fields: {
       linuxTrayEnabled: field(z.boolean(), document.linuxTrayEnabled, 'linuxTrayEnabled', this.path),
+      linuxNativeFrame: field(z.boolean(), document.linuxNativeFrame, 'linuxNativeFrame', this.path),
       allowTestAuthPopupWindow: field(preferencesSchema.shape.allowTestAuthPopupWindow,
         document.updates?.allowTestAuthPopupWindow, 'allowTestAuthPopupWindow', this.path),
       channel: field(preferencesSchema.shape.channel, document.updates?.channel, 'channel', this.path),

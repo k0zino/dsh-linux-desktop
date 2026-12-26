@@ -13,7 +13,9 @@ export function installCaptionMenu(): { update(): void; dispose(): void } {
   const shadow = host.attachShadow({ mode: 'open' })
   const style = document.createElement('style')
   style.textContent = `
-    :host { position: fixed; top: 0; left: var(--dsh-windows-menu-start, 48px); z-index: 1100;
+    :host { position: fixed; top: 0;
+      left: calc(var(--dsh-windows-menu-start, 48px) + var(--dsh-windows-controls-left, 0px));
+      z-index: 1100;
       height: var(--dsh-windows-titlebar-height); display: flex; align-items: center;
       font-family: var(--dsw-font-family); -webkit-app-region: no-drag; }
     :host-context(html[data-fullscreen]) { display: none; }

@@ -8,6 +8,13 @@ it.each([
   [{ DESKTOP_SESSION: '/usr/share/wayland-sessions/plasma.desktop' }, true],
   [{ XDG_CURRENT_DESKTOP: 'GNOME', DESKTOP_SESSION: 'cinnamon' }, false],
   [{}, false],
-] as const)('detects the KDE Plasma session from %j', (environment, expected) => {
-  expect(usesNativeLinuxFrame(environment)).toBe(expected)
+] as const)('detects the KDE Plasma session from %j when the native frame is enabled', (environment, expected) => {
+  expect(usesNativeLinuxFrame(environment, true)).toBe(expected)
+})
+
+it.each([
+  [{ KDE_FULL_SESSION: 'true', XDG_CURRENT_DESKTOP: 'KDE' }],
+  [{ XDG_CURRENT_DESKTOP: 'GNOME' }],
+] as const)('keeps the integrated frameless caption by default on %j', (environment) => {
+  expect(usesNativeLinuxFrame(environment)).toBe(false)
 })

@@ -70,18 +70,38 @@ describe('desktop welcome window', () => {
       expect(options.backgroundMaterial).toBe('acrylic')
       expect(options.titleBarOverlay).toMatchObject({ height: 42 })
     } else {
-      expect(options).toMatchObject({ frame: false, autoHideMenuBar: true })
+      expect(options).toMatchObject({
+        autoHideMenuBar: true,
+        titleBarStyle: 'hidden',
+        titleBarOverlay: { height: 40, color: '#00000000', symbolColor: '#0f1115' },
+      })
+      expect(options).not.toHaveProperty('frame')
       expect(options.backgroundColor).toBe('#FFFFFF')
       expect(options.vibrancy).toBeUndefined()
       expect(options.backgroundMaterial).toBeUndefined()
     }
   })
 
-  it('leaves the Linux welcome frame and controls to KDE Plasma', () => {
+  it('keeps the integrated frameless welcome caption with WCO buttons on KDE Plasma by default', () => {
     const options = welcomeWindowOptions('linux', resolveDesktopLocale('zh-CN'), {
       KDE_FULL_SESSION: 'true', XDG_CURRENT_DESKTOP: 'KDE',
     })
+    expect(options).toMatchObject({
+      autoHideMenuBar: true,
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { height: 40 },
+    })
+    expect(options).not.toHaveProperty('frame')
+    expect(options.webPreferences?.additionalArguments).toEqual(['--dsh-welcome-locale=zh-CN'])
+  })
+
+  it('leaves the Linux welcome frame and controls to KDE Plasma when enabled', () => {
+    const options = welcomeWindowOptions('linux', resolveDesktopLocale('zh-CN'), {
+      KDE_FULL_SESSION: 'true', XDG_CURRENT_DESKTOP: 'KDE',
+    }, true)
     expect(options).toMatchObject({ autoHideMenuBar: true })
+    expect(options).not.toHaveProperty('titleBarStyle')
+    expect(options).not.toHaveProperty('titleBarOverlay')
     expect(options).not.toHaveProperty('frame')
     expect(options.webPreferences?.additionalArguments).toEqual([
       '--dsh-welcome-locale=zh-CN', LINUX_NATIVE_FRAME_ARGUMENT,

@@ -21,6 +21,9 @@ export function syncWindowsAppearance(): void {
   let previous = ''
   const send = (): void => {
     const style = getComputedStyle(probe)
+    // The boot page and pre-theme documents have no token palette yet; keep the
+    // native-theme initial overlay colors until the shell styles install them.
+    if (style.backgroundColor === 'rgba(0, 0, 0, 0)' || style.backgroundColor === 'transparent') return
     const color = nativeColor(style.backgroundColor)
     const symbolColor = nativeColor(style.color)
     const values = [color, symbolColor]

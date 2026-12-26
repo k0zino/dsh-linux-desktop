@@ -292,15 +292,20 @@ function platformLoginUrl(authorizeUrl: string): string {
   return url.href
 }
 
-function createWindow(preload: string, show = false, primary = false): BrowserWindow {
-  const nativeLinuxFrame = process.platform === 'linux' && primary && usesNativeLinuxFrame()
+function createWindow(preload: string, show = false, primary = false, nativeFrameEnabled = false): BrowserWindow {
+  const nativeLinuxFrame = process.platform === 'linux' && primary
+    && usesNativeLinuxFrame(process.env, nativeFrameEnabled)
   const window = new BrowserWindow({
     width: 1280,
     height: 820,
     minWidth: 520,
     minHeight: 600,
     show,
-    ...(process.platform === 'linux' && primary && !nativeLinuxFrame ? { frame: false } : {}),
+    ...(process.platform === 'linux' && primary && !nativeLinuxFrame ? {
+      titleBarStyle: 'hidden' as const,
+      titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT, color: chromeFallbackFill(),
+        symbolColor: nativeTheme.shouldUseDarkColors ? '#f9fafb' : '#0f1115' },
+    } : {}),
     ...(process.platform === 'linux' && primary ? { autoHideMenuBar: true } : {}),
     ...(process.platform === 'win32' && primary ? {
       backgroundColor: chromeFallbackFill(),
@@ -507,7 +512,7 @@ async function main(): Promise<void> {
   const currentMainWindow = (): BrowserWindow | undefined => mainWindow
   const ordinaryDialogs = new Set<AbortController>()
   const currentDialogWindow = (): BrowserWindow | undefined => welcomeWindow ?? mainWindow
-  const updateOverlays = new DesktopUpdateOverlays()
+  const updateOverlays = new DesktopUpdateOverlays(desktopSettings.linuxNativeFrame)
   const updateDialog = new DesktopUpdateDialog(fileURLToPath(new URL('./preload-update-dialog.cjs', import.meta.url)), () => locale, updateOverlays)
   const isMandatory = (): boolean => mandatoryPolicy?.state.blocking === true
   const ordinaryMessageBox = async (options: UpdateDialogOptions,
@@ -1465,7 +1470,7 @@ async function main(): Promise<void> {
       })
     })
   }
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' || (process.platform === 'linux' && !usesNativeLinuxFrame(process.env, desktopSettings.linuxNativeFrame))) {
     ipcMain.on(DESKTOP_IPC.windowsAppearance, (event, color: unknown, symbolColor: unknown) => {
       if (mainWindow === undefined || event.sender !== mainWindow.webContents
         || event.senderFrame !== mainWindow.webContents.mainFrame) return
@@ -1515,27 +1520,16 @@ async function main(): Promise<void> {
     window.on('close', (event) => {
       if (linuxCloseAllowed(businessClose)) return
       event.preventDefault()
-      if (updateDialog.isOpen) { updateDialog.focus(); return }
-      app.quit()
-    })
-    const caption = (event: Electron.IpcMainEvent, action: unknown): void => {
-      if (linuxCloseAllowed(businessClose) || window.isDestroyed() || event.sender !== window.webContents
-        || event.senderFrame !== window.webContents.mainFrame) return
-      if (action === 'maximize' && window === mainWindow) {
-        if (window.isMaximized()) window.unmaximize()
-        else window.maximize()
+      if (usesNativeLinuxFrame(process.env, desktopSettings.linuxNativeFrame)) {
+        if (updateDialog.isOpen) { updateDialog.focus(); return }
+        app.quit()
         return
       }
-      if (action === 'minimize') { window.minimize(); return }
-      if (action === 'dismiss') dismissLinuxWindow(window, businessClose)
-    }
-    if (process.platform === 'linux' && !usesNativeLinuxFrame()) {
-      ipcMain.on(DESKTOP_IPC.linuxCaption, caption)
-      window.once('closed', () => { ipcMain.removeListener(DESKTOP_IPC.linuxCaption, caption) })
-    }
+      dismissLinuxWindow(window, businessClose)
+    })
   }
   const createMainWindow = (): BrowserWindow => {
-    const window = createWindow(appPreload, false, true)
+    const window = createWindow(appPreload, false, true, desktopSettings.linuxNativeFrame)
     mainWindow = window
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
@@ -1659,7 +1653,7 @@ async function main(): Promise<void> {
           return { ok: true }
         },
         skip: enterWorkspace,
-      })
+      }, desktopSettings.linuxNativeFrame, nativeTheme.shouldUseDarkColors)
       const window = welcomeWindow
       if (process.platform === 'linux') bindLinuxClose(window, () => enteredWorkspace)
       window.once('closed', () => {

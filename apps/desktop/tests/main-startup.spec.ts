@@ -1259,7 +1259,7 @@ describe('desktop main startup', () => {
     }
   })
 
-  it.each(['darwin', 'win32', 'linux'] as const)('limits native titlebar styling to macOS on %s', async (platform) => {
+  it.each(['darwin', 'win32', 'linux'] as const)('selects titlebar styling and startup behavior on %s', async (platform) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
     await import('../src/main.ts')
     await harness.preparing.promise
@@ -1275,15 +1275,41 @@ describe('desktop main startup', () => {
         { role: 'toggleDevTools', visible: false, accelerator: 'F12' },
       ])
     } else {
-      expect(window.options).toMatchObject({ frame: false, autoHideMenuBar: true })
+      expect(window.options).toMatchObject({
+        autoHideMenuBar: true,
+        titleBarStyle: 'hidden',
+        titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT },
+      })
+      expect(window.options).not.toHaveProperty('frame')
       expect(window.options).not.toHaveProperty('backgroundColor')
-      expect(window.options).not.toHaveProperty('titleBarStyle')
       expect(window.options).not.toHaveProperty('vibrancy')
     }
     expect(harness.hosts).toHaveLength(0)
   })
 
-  it('uses the KDE native window frame and leaves window controls to Plasma on Linux', async () => {
+  it('keeps the integrated frameless caption with WCO controls on KDE Plasma by default', async () => {
+    vi.stubEnv('XDG_CURRENT_DESKTOP', 'KDE')
+    vi.stubEnv('XDG_SESSION_DESKTOP', 'KDE')
+    vi.stubEnv('DESKTOP_SESSION', '/usr/share/wayland-sessions/plasma.desktop')
+    vi.stubEnv('KDE_FULL_SESSION', 'true')
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    const window = harness.windows[0]!
+    expect(window.options).toMatchObject({
+      autoHideMenuBar: true,
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT },
+    })
+    expect(window.options).not.toHaveProperty('frame')
+    expect(window.options).not.toHaveProperty('webPreferences.additionalArguments')
+    expect(harness.ipcOn.mock.calls.some(([channel]) => channel === DESKTOP_IPC.windowsAppearance)).toBe(true)
+  })
+
+  it('uses the KDE native window frame when linuxNativeFrame is enabled', async () => {
+    const directory = join(harness.app.getPath('userData'), 'desktop')
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(join(directory, 'settings.json'), JSON.stringify({ version: '1', linuxNativeFrame: true }))
     vi.stubEnv('XDG_CURRENT_DESKTOP', 'KDE')
     vi.stubEnv('XDG_SESSION_DESKTOP', 'KDE')
     vi.stubEnv('DESKTOP_SESSION', '/usr/share/wayland-sessions/plasma.desktop')
@@ -1297,7 +1323,9 @@ describe('desktop main startup', () => {
       webPreferences: { additionalArguments: [LINUX_NATIVE_FRAME_ARGUMENT] },
     })
     expect(window.options).not.toHaveProperty('frame')
-    expect(harness.ipcOn.mock.calls.some(([channel]) => channel === DESKTOP_IPC.linuxCaption)).toBe(false)
+    expect(window.options).not.toHaveProperty('titleBarStyle')
+    expect(window.options).not.toHaveProperty('titleBarOverlay')
+    expect(harness.ipcOn.mock.calls.some(([channel]) => channel === DESKTOP_IPC.windowsAppearance)).toBe(false)
   })
 
   it.each([[false, '#f9fafb'], [true, '#1b1b1c']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
@@ -1933,34 +1961,22 @@ describe('desktop main startup', () => {
     expect(harness.trays[0]!.destroy).toHaveBeenCalledOnce()
   })
 
-  it('keeps Linux window sizing available while dismiss redirects to the dialog', async () => {
+  it('routes a Linux integrated close request to the open shell dialog', async () => {
     vi.stubGlobal('process', { ...process, platform: 'linux' })
     await readyWorkspace()
     const window = harness.windows[0]!
-    const sender = window.webContents
-    const caption = harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.linuxCaption)![1]
-    const event = { sender, senderFrame: sender.mainFrame }
     harness.shellDialog.isOpen = true
-    caption(event, 'maximize')
-    expect(window.isMaximized()).toBe(true)
-    caption(event, 'maximize')
-    expect(window.isMaximized()).toBe(false)
-    caption(event, 'minimize')
-    expect(window.minimize).toHaveBeenCalledOnce()
-    dismissLinuxWorkspace()
+    window.close()
     expect(harness.shellDialog.focus).toHaveBeenCalledOnce()
     expect(window.hide).not.toHaveBeenCalled()
   })
 
   function dismissLinuxWorkspace(): void {
-    const sender = harness.windows[0]!.webContents
-    harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.linuxCaption)![1](
-      { sender, senderFrame: sender.mainFrame }, 'dismiss',
-    )
+    harness.windows[0]!.close()
   }
 
   it.each([
-    ['caption', true, true], ['caption', true, false], ['caption', false, false],
+    ['close', true, true], ['close', true, false], ['close', false, false],
     ['Ctrl+W', true, true], ['Ctrl+W', false, false],
   ] as const)('dismisses via %s with Linux tray host=%s and registered item=%s', async (source, hasHost, registered) => {
     vi.stubGlobal('process', { ...process, platform: 'linux' })
@@ -1971,7 +1987,7 @@ describe('desktop main startup', () => {
       const host = await readyWorkspace()
       const window = harness.windows[0]!
       expect(harness.trays).toHaveLength(hasHost ? 1 : 0)
-      if (source === 'caption') dismissLinuxWorkspace()
+      if (source === 'close') dismissLinuxWorkspace()
       else {
         const snapshot = await Promise.resolve(invoke(DESKTOP_IPC.shortcutsGet, 'app', [
           { id: 'page.close', defaults: { 'desktop:linux': { code: 'KeyW', modifiers: ['primary'] } } },

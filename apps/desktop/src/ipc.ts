@@ -46,7 +46,6 @@ export const DESKTOP_IPC = {
   windowFullscreen: 'dsh-desktop:window-fullscreen',
   windowsAppearance: 'dsh-desktop:windows-appearance',
   linuxMaximized: 'dsh-desktop:linux-maximized',
-  linuxCaption: 'dsh-desktop:linux-caption',
   windowsMenu: 'dsh-desktop:windows-menu',
   terminalSelectAll: 'dsh-desktop:terminal-select-all',
   sharedTexture: 'dsh-desktop:shared-texture',

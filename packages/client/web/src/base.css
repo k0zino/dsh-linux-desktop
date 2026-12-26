@@ -45,6 +45,18 @@ html[data-platform='darwin'] body {
   background: transparent;
 }
 
+/* Linux Window Controls Overlay keeps the dark-mode window edge inside the
+   frameless client surface; native KDE server-side frames supply their own. */
+html[data-platform='linux'][data-windows-titlebar]:not([data-fullscreen]):not([data-windows-maximized]) body[data-ds-dark-theme]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+  pointer-events: none;
+}
+
 /* Menu backings paint below page content but above the native vibrancy. */
 html[data-platform='darwin'] body {
   isolation: isolate;

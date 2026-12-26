@@ -88,6 +88,7 @@ vi.mock('electron', () => ({
     isDestroyed() { return false }
     isMinimized() { return false }
     restore = vi.fn()
+    minimize = vi.fn()
     focus = state.focusWorkspace
     moveTop = state.moveTopWorkspace
     hide = vi.fn()
@@ -114,7 +115,7 @@ vi.mock('electron', () => ({
 vi.mock('../src/tray.ts', () => ({ DesktopTray: class { relabel() {} dispose() {} } }))
 
 vi.mock('../src/paths.ts', () => ({ resolveDesktopPaths: () => ({ profile: '/profile' }) }))
-vi.mock('../src/settings.ts', () => ({ readDesktopSettings: () => ({ linuxTrayEnabled: false, updates: { allowTestAuthPopupWindow: false } }) }))
+vi.mock('../src/settings.ts', () => ({ readDesktopSettings: () => ({ linuxTrayEnabled: false, linuxNativeFrame: false, updates: { allowTestAuthPopupWindow: false } }) }))
 vi.mock('../src/login-shell-environment.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/login-shell-environment.ts')>(),
   readDesktopLoginShellEnvironment: async (base: NodeJS.ProcessEnv) => ({ environment: base, failures: [] }),
@@ -259,18 +260,11 @@ it.each([['darwin', false], ['linux', false], ['win32', true]] as const)('starts
   await expect(state.operations!.copySignInLink(attemptId)).rejects.toThrow('login link is unavailable')
   expect(state.copy).toHaveBeenCalledTimes(2)
   if (platform === 'linux') {
-    const sender = state.welcomeContents
-    const caption = state.listeners.get(DESKTOP_IPC.linuxCaption)!
-    caption({ sender, senderFrame: {} }, 'dismiss')
-    expect(state.minimizeWelcome).not.toHaveBeenCalled()
-    caption({ sender, senderFrame: sender.mainFrame }, 'dismiss')
-    expect(state.minimizeWelcome).toHaveBeenCalledOnce()
-    expect(state.quit).not.toHaveBeenCalled()
     const preventDefault = vi.fn()
     state.welcomeClose({ preventDefault })
     expect(preventDefault).toHaveBeenCalledOnce()
-    expect(state.quit).toHaveBeenCalledOnce()
-    state.quit.mockClear()
+    expect(state.minimizeWelcome).toHaveBeenCalledOnce()
+    expect(state.quit).not.toHaveBeenCalled()
   }
   await state.operations!.skip()
   if (platform === 'linux') {
@@ -280,7 +274,7 @@ it.each([['darwin', false], ['linux', false], ['win32', true]] as const)('starts
     expect(state.quit).not.toHaveBeenCalled()
     state.workspaceClose({ preventDefault })
     expect(preventDefault).toHaveBeenCalledOnce()
-    expect(state.quit).toHaveBeenCalledOnce()
+    expect(state.quit).not.toHaveBeenCalled()
     state.quit.mockClear()
   }
   expect(state.loadWorkspace).not.toHaveBeenCalled()

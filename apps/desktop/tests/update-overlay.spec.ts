@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.stubEnv('KDE_FULL_SESSION', undefined)
 })
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs() })
-function fixture() {
+function fixture(nativeFrameEnabled = false) {
   let destroyed = false
   const parent = Object.assign(new EventEmitter(), {
     isFullScreen: vi.fn(() => false),
@@ -32,7 +32,7 @@ function fixture() {
       setBounds: vi.fn(), setBackgroundColor: vi.fn() }
   }
   native.create.mockImplementation(() => { const next = view(); views.push(next); return next })
-  const overlays = new DesktopUpdateOverlays()
+  const overlays = new DesktopUpdateOverlays(nativeFrameEnabled)
   const owner = parent
   return { parent, owner, views, overlays, create: () => overlays.create(owner, 'isolated-preload') }
 }
@@ -58,11 +58,22 @@ it.each(['darwin', 'win32', 'linux'] as const)('fits inside the owner with capti
   expect(f.parent.listenerCount('resize')).toBe(0)
 })
 
-it('uses the complete owner content area under the KDE native frame', () => {
+it('keeps the integrated caption clearance on KDE Plasma by default', () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
   vi.stubEnv('XDG_CURRENT_DESKTOP', 'KDE')
   vi.stubEnv('KDE_FULL_SESSION', 'true')
   const f = fixture()
+  const overlay = f.create()
+  expect(f.views[0]!.setBounds).toHaveBeenCalledWith({ x: 0, y: 40, width: 900, height: 610 })
+  expect(f.parent.listenerCount('enter-full-screen')).toBe(1)
+  overlay.destroy()
+})
+
+it('uses the complete owner content area when KDE native frame is enabled', () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+  vi.stubEnv('XDG_CURRENT_DESKTOP', 'KDE')
+  vi.stubEnv('KDE_FULL_SESSION', 'true')
+  const f = fixture(true)
   const overlay = f.create()
   expect(f.views[0]!.setBounds).toHaveBeenCalledWith({ x: 0, y: 0, width: 900, height: 650 })
   expect(f.parent.listenerCount('enter-full-screen')).toBe(0)

@@ -7,20 +7,25 @@ import { app, BrowserWindow, ipcMain, type BrowserWindowConstructorOptions, type
 import type { DesktopLocale } from './locale.ts'
 import { LINUX_NATIVE_FRAME_ARGUMENT, usesNativeLinuxFrame } from './linux-desktop.ts'
 import { WELCOME_IPC, type WelcomeOperations } from './welcome-api.ts'
+import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 
 /**
  * Resolve the fixed-size welcome window's native material and controls.
  * @param platform - operating system hosting Electron.
  * @param locale - shell-owned localized copy.
  * @param environment - desktop-session environment; defaults to the current process environment.
+ * @param nativeFrameEnabled - whether the Linux setting opts into the KDE native frame.
+ * @param dark - whether the resolved shell theme uses dark symbol colors.
  * @returns sandboxed window options with a locale-only preload.
  */
 export function welcomeWindowOptions(
   platform: NodeJS.Platform,
   locale: DesktopLocale,
   environment: NodeJS.ProcessEnv = process.env,
+  nativeFrameEnabled = false,
+  dark = false,
 ): BrowserWindowConstructorOptions {
-  const nativeLinuxFrame = platform === 'linux' && usesNativeLinuxFrame(environment)
+  const nativeLinuxFrame = platform === 'linux' && usesNativeLinuxFrame(environment, nativeFrameEnabled)
   return {
     width: 600,
     height: 700,
@@ -32,7 +37,12 @@ export function welcomeWindowOptions(
     show: false,
     title: locale.messages.welcomeTitle,
     backgroundColor: platform === 'darwin' || platform === 'win32' ? '#00000000' : '#FFFFFF',
-    ...(platform === 'linux' ? (nativeLinuxFrame ? { autoHideMenuBar: true } : { frame: false, autoHideMenuBar: true }) : {}),
+    ...(platform === 'linux' ? (nativeLinuxFrame ? { autoHideMenuBar: true } : {
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT, color: '#00000000',
+        symbolColor: dark ? '#f9fafb' : '#0f1115' },
+      autoHideMenuBar: true,
+    }) : {}),
     ...(platform === 'darwin' ? {
       titleBarStyle: 'hidden',
       trafficLightPosition: { x: 21, y: 21 },
@@ -65,10 +75,17 @@ let disposeActiveHandlers: (() => void) | undefined
  * Replaces IPC ownership immediately; the caller closes the previous native window.
  * @param locale - shell-owned localized copy.
  * @param operations - credential write and this-launch-only skip actions.
+ * @param nativeFrameEnabled - whether the Linux setting opts into the KDE native frame.
+ * @param dark - whether the resolved shell theme uses dark symbol colors.
  * @returns the visible window; a failed load destroys it before rejecting.
  */
-export async function openWelcomeWindow(locale: DesktopLocale, operations: WelcomeOperations): Promise<BrowserWindow> {
-  const options = welcomeWindowOptions(process.platform, locale)
+export async function openWelcomeWindow(
+  locale: DesktopLocale,
+  operations: WelcomeOperations,
+  nativeFrameEnabled = false,
+  dark = false,
+): Promise<BrowserWindow> {
+  const options = welcomeWindowOptions(process.platform, locale, process.env, nativeFrameEnabled, dark)
   const window = new BrowserWindow(options)
   disposeActiveHandlers?.()
   let active = true

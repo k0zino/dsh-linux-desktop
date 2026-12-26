@@ -1,9 +1,10 @@
 /** Startup policy for optional Electron shell preferences, independent of the Host. */
 import { DesktopSettingsFile, type DesktopUpdatePreferences } from './settings-file.ts'
 
-/** Startup preferences for the Linux tray and optional test-auth popup. */
+/** Startup preferences for the Linux tray, KDE native frame, and optional test-auth popup. */
 export interface DesktopSettings {
   readonly linuxTrayEnabled: boolean
+  readonly linuxNativeFrame: boolean
   readonly updates: Pick<DesktopUpdatePreferences, 'allowTestAuthPopupWindow'>
 }
 
@@ -11,7 +12,8 @@ export interface DesktopSettings {
  * Initialize the shared document explicitly at startup, then resolve shell preferences independently.
  * @param userData - Electron userData, independent of DSH_HOME.
  * @param defaultChannel - Package default for installations without a saved channel.
- * @returns Resolved startup preferences. The Linux tray defaults on and the test-auth popup defaults off.
+ * @returns Resolved startup preferences. The Linux tray defaults on, the optional KDE native frame
+ * defaults off so Linux keeps the integrated frameless caption, and the test-auth popup defaults off.
  */
 export async function readDesktopSettings(userData: string, defaultChannel: 'stable' | 'develop' = 'stable'): Promise<DesktopSettings> {
   const file = new DesktopSettingsFile(userData)
@@ -25,18 +27,25 @@ export async function readDesktopSettings(userData: string, defaultChannel: 'sta
   }
   const preference = result.kind === 'ready' ? result.fields.allowTestAuthPopupWindow : undefined
   const tray = result.kind === 'ready' ? result.fields.linuxTrayEnabled : undefined
+  const nativeFrame = result.kind === 'ready' ? result.fields.linuxNativeFrame : undefined
   if (tray?.kind === 'invalid') {
     try { console.warn(`desktop settings: ${file.path}: linuxTrayEnabled must be a boolean`) } catch (_logError) {
       // An unavailable diagnostic stream must not block startup or discard other preferences.
     }
   }
+  if (nativeFrame?.kind === 'invalid') {
+    try { console.warn(`desktop settings: ${file.path}: linuxNativeFrame must be a boolean`) } catch (_logError) {
+      // An unavailable diagnostic stream must not block startup or discard other preferences.
+    }
+  }
   const linuxTrayEnabled = tray?.kind === 'valid' ? tray.value : true
-  if (preference?.kind === 'valid') return { linuxTrayEnabled, updates: { allowTestAuthPopupWindow: preference.value } }
+  const linuxNativeFrame = nativeFrame?.kind === 'valid' ? nativeFrame.value : false
+  if (preference?.kind === 'valid') return { linuxTrayEnabled, linuxNativeFrame, updates: { allowTestAuthPopupWindow: preference.value } }
   const error = result.kind === 'error' ? result.error : preference?.kind === 'invalid' ? preference.error : undefined
   if (error) {
     try { console.warn(`desktop settings: ${file.path}: using defaults because settings could not be loaded`, error) } catch (_logError) {
       // Optional popup settings remain disabled even when diagnostic output is unavailable.
     }
   }
-  return { linuxTrayEnabled, updates: { allowTestAuthPopupWindow: false } }
+  return { linuxTrayEnabled, linuxNativeFrame, updates: { allowTestAuthPopupWindow: false } }
 }

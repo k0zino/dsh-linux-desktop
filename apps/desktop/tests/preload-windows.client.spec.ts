@@ -6,18 +6,45 @@ import { installWorkspaceCaption } from '../src/preload-caption.ts'
 
 const send = vi.hoisted(() => vi.fn())
 vi.mock('electron', () => ({ ipcRenderer: { send, on: vi.fn(), off: vi.fn() } }))
-const linuxControls = vi.hoisted(() => vi.fn())
-vi.mock('../src/linux-caption.ts', () => ({ installLinuxCaption: linuxControls }))
+
+function stubPalette(): void {
+  const context = {
+    fillStyle: '', clearRect: vi.fn(), fillRect: vi.fn(),
+    getImageData: () => ({ data: new Uint8ClampedArray(context.fillStyle === 'black'
+      ? [0, 0, 0, 255] : context.fillStyle.startsWith('oklch') ? [27, 27, 28, 255] : [255, 255, 255, 255]) }),
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
+  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(() => ({
+    backgroundColor: document.body.hasAttribute('data-ds-dark-theme') ? 'oklch(0.2 0 0)' : 'hsl(0 0% 100%)',
+    color: 'black',
+  }) as CSSStyleDeclaration)
+}
+
+function installOverlay(rect = { x: 0, width: 828 }): { listeners: Set<() => void> } {
+  const listeners = new Set<() => void>()
+  Object.defineProperty(navigator, 'windowControlsOverlay', {
+    configurable: true,
+    value: {
+      visible: true,
+      getTitlebarAreaRect: () => rect,
+      addEventListener: (_type: string, listener: () => void) => { listeners.add(listener) },
+      removeEventListener: (_type: string, listener: () => void) => { listeners.delete(listener) },
+    },
+  })
+  return { listeners }
+}
 
 afterEach(() => {
   window.dispatchEvent(new Event('pagehide'))
   document.documentElement.removeAttribute('data-windows-titlebar')
   document.documentElement.style.removeProperty('--dsh-windows-titlebar-height')
+  document.documentElement.style.removeProperty('--dsh-windows-controls-left')
+  document.documentElement.style.removeProperty('--dsh-windows-controls-right')
   document.documentElement.lang = 'en'
   document.body.removeAttribute('data-ds-dark-theme')
+  Reflect.deleteProperty(navigator, 'windowControlsOverlay')
   vi.restoreAllMocks()
   send.mockClear()
-  linuxControls.mockClear()
   document.body.replaceChildren()
 })
 
@@ -37,12 +64,15 @@ it('leaves the workspace caption to the KDE native frame', () => {
     process.argv.pop()
   }
   expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(false)
-  expect(linuxControls).not.toHaveBeenCalled()
   expect(document.querySelector('[data-windows-menu]')).toBeNull()
+  expect(send).not.toHaveBeenCalled()
 })
 
-it('shares the workspace menu on Linux without sending native overlay colors', async () => {
+it('shares the workspace menu and WCO reservations on Linux', async () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(900)
+  const overlay = installOverlay()
+  stubPalette()
   const seat = document.createElement('div')
   seat.dataset.shellOverlay = ''
   document.body.append(seat)
@@ -50,34 +80,39 @@ it('shares the workspace menu on Linux without sending native overlay colors', a
   installWorkspaceCaption()
   const labels = (): string[] => Array.from(document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelectorAll('button'), button => button.textContent)
   expect(labels()).toEqual(['Application', 'Edit'])
-  expect(linuxControls).toHaveBeenCalledOnce()
+  expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(true)
+  expect(document.documentElement.style.getPropertyValue('--dsh-windows-controls-left')).toBe('0px')
+  expect(document.documentElement.style.getPropertyValue('--dsh-windows-controls-right')).toBe('72px')
+  expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'rgba(255, 255, 255, 1)', 'rgba(0, 0, 0, 1)')
   document.documentElement.lang = 'zh-CN'
   await vi.waitFor(() => { expect(labels()).toEqual(['应用', '编辑']) })
-  expect(send).not.toHaveBeenCalled()
   window.dispatchEvent(new Event('pagehide'))
   expect(document.querySelector('[data-windows-menu]')).toBeNull()
+  expect(overlay.listeners.size).toBe(0)
+})
+
+it('keeps the native theme overlay colors before the shell palette tokens load', () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
+  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(() => ({
+    backgroundColor: 'rgba(0, 0, 0, 0)',
+    color: 'rgb(15, 17, 21)',
+  }) as CSSStyleDeclaration)
+  installWorkspaceCaption()
+  expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(true)
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('synchronizes live language and palette changes and stops observing a closed document', async () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
   vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
-  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(() => ({
-    backgroundColor: document.body.hasAttribute('data-ds-dark-theme') ? 'oklch(0.2 0 0)' : 'hsl(0 0% 100%)',
-    color: 'black',
-  }) as CSSStyleDeclaration)
-  const context = {
-    fillStyle: '', clearRect: vi.fn(), fillRect: vi.fn(),
-    getImageData: () => ({ data: new Uint8ClampedArray(context.fillStyle === 'black'
-      ? [0, 0, 0, 255] : context.fillStyle.startsWith('oklch') ? [27, 27, 28, 255] : [255, 255, 255, 255]) }),
-  }
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
+  stubPalette()
   document.documentElement.lang = 'en'
   installWorkspaceCaption()
   expect(send).not.toHaveBeenCalled()
   expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(true)
   window.dispatchEvent(new Event('DOMContentLoaded'))
   expect(document.documentElement.style.getPropertyValue('--dsh-windows-titlebar-height')).toBe('40px')
-  expect(linuxControls).not.toHaveBeenCalled()
   expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'rgba(255, 255, 255, 1)', 'rgba(0, 0, 0, 1)')
   send.mockClear()
   document.documentElement.lang = 'zh-CN'
