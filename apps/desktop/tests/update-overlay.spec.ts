@@ -1,10 +1,16 @@
 import { EventEmitter } from 'node:events'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DesktopUpdateOverlays } from '../src/update-overlay.ts'
 
 const native = vi.hoisted(() => ({ create: vi.fn<(options: object) => object>() }))
 vi.mock('electron', () => ({ WebContentsView: function (options: object) { return native.create(options) } }))
-afterEach(() => { vi.restoreAllMocks() })
+beforeEach(() => {
+  vi.stubEnv('XDG_CURRENT_DESKTOP', 'GNOME')
+  vi.stubEnv('XDG_SESSION_DESKTOP', 'GNOME')
+  vi.stubEnv('DESKTOP_SESSION', 'gnome')
+  vi.stubEnv('KDE_FULL_SESSION', undefined)
+})
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs() })
 function fixture() {
   let destroyed = false
   const parent = Object.assign(new EventEmitter(), {
@@ -50,6 +56,17 @@ it.each(['darwin', 'win32', 'linux'] as const)('fits inside the owner with capti
   f.parent.emit('resize'); expect(f.views[0]!.setBounds).toHaveBeenCalledTimes(2)
   overlay.destroy()
   expect(f.parent.listenerCount('resize')).toBe(0)
+})
+
+it('uses the complete owner content area under the KDE native frame', () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+  vi.stubEnv('XDG_CURRENT_DESKTOP', 'KDE')
+  vi.stubEnv('KDE_FULL_SESSION', 'true')
+  const f = fixture()
+  const overlay = f.create()
+  expect(f.views[0]!.setBounds).toHaveBeenCalledWith({ x: 0, y: 0, width: 900, height: 650 })
+  expect(f.parent.listenerCount('enter-full-screen')).toBe(0)
+  overlay.destroy()
 })
 
 it('covers the hidden Linux caption in fullscreen and releases it on restore', () => {

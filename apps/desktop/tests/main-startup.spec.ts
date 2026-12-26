@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 import { DESKTOP_IPC, type DesktopUpdateState } from '../src/ipc.ts'
+import { LINUX_NATIVE_FRAME_ARGUMENT } from '../src/linux-desktop.ts'
 import { WELCOME_IPC } from '../src/welcome-api.ts'
 import { MANDATORY_IPC } from '../src/mandatory-update-ipc.ts'
 import { DesktopHostFatalError, DesktopHostUncleanExitError } from '../src/host-process.ts'
@@ -519,6 +520,10 @@ beforeEach(() => {
   vi.stubEnv('DSH_DESKTOP_PNPM_ENTRY', 'test-pnpm')
   vi.stubEnv('DSH_DESKTOP_DSH_DIR', 'test-runtime')
   vi.stubEnv('DSH_DESKTOP_PRIMARY_RUNTIME_DIR', 'test-primary-runtime')
+  vi.stubEnv('XDG_CURRENT_DESKTOP', 'GNOME')
+  vi.stubEnv('XDG_SESSION_DESKTOP', 'GNOME')
+  vi.stubEnv('DESKTOP_SESSION', 'gnome')
+  vi.stubEnv('KDE_FULL_SESSION', undefined)
   vi.stubGlobal('process', { ...process, platform: 'win32', arch: 'x64', resourcesPath: 'desktop-test-resources' })
   vi.stubEnv('DSH_DESKTOP_HOST_INSPECT_PORT', undefined)
   vi.stubEnv('DSH_DESKTOP_DEV_PROJECT_DIR', undefined)
@@ -1276,6 +1281,23 @@ describe('desktop main startup', () => {
       expect(window.options).not.toHaveProperty('vibrancy')
     }
     expect(harness.hosts).toHaveLength(0)
+  })
+
+  it('uses the KDE native window frame and leaves window controls to Plasma on Linux', async () => {
+    vi.stubEnv('XDG_CURRENT_DESKTOP', 'KDE')
+    vi.stubEnv('XDG_SESSION_DESKTOP', 'KDE')
+    vi.stubEnv('DESKTOP_SESSION', '/usr/share/wayland-sessions/plasma.desktop')
+    vi.stubEnv('KDE_FULL_SESSION', 'true')
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    const window = harness.windows[0]!
+    expect(window.options).toMatchObject({
+      autoHideMenuBar: true,
+      webPreferences: { additionalArguments: [LINUX_NATIVE_FRAME_ARGUMENT] },
+    })
+    expect(window.options).not.toHaveProperty('frame')
+    expect(harness.ipcOn.mock.calls.some(([channel]) => channel === DESKTOP_IPC.linuxCaption)).toBe(false)
   })
 
   it.each([[false, '#f9fafb'], [true, '#1b1b1c']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {

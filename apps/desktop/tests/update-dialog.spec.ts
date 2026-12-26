@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { BrowserWindow } from 'electron'
 import { DesktopUpdateDialog, UPDATE_DIALOG_IPC, type UpdateDialogOptions } from '../src/update-dialog.ts'
 import { DesktopUpdateOverlays } from '../src/update-overlay.ts'
@@ -42,7 +42,14 @@ vi.mock('electron', () => ({ WebContentsView: fixture.FakeView, ipcMain: {
 } }))
 
 let dialogs: DesktopUpdateDialog | undefined
+beforeEach(() => {
+  vi.stubEnv('XDG_CURRENT_DESKTOP', 'GNOME')
+  vi.stubEnv('XDG_SESSION_DESKTOP', 'GNOME')
+  vi.stubEnv('DESKTOP_SESSION', 'gnome')
+  vi.stubEnv('KDE_FULL_SESSION', undefined)
+})
 afterEach(() => {
+  vi.unstubAllEnvs()
   dialogs?.dispose()
   dialogs = undefined
   vi.useRealTimers()

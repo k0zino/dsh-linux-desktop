@@ -1,12 +1,14 @@
 import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 /** Workspace caption layout and menus for Windows and Linux. */
 import { installLinuxCaption } from './linux-caption.ts'
+import { LINUX_NATIVE_FRAME_ARGUMENT } from './linux-desktop.ts'
 import { syncWindowsAppearance } from './preload-windows.ts'
 import { installCaptionMenu } from './preload-menu.ts'
 
 /** Share the workspace menu and caption geometry while keeping native overlay colors on Windows. */
 export function installWorkspaceCaption(): void {
   if (process.platform !== 'win32' && process.platform !== 'linux') return
+  if (process.platform === 'linux' && process.argv.includes(LINUX_NATIVE_FRAME_ARGUMENT)) return
   const mark = (): void => {
     const root = document.documentElement
     root.dataset.windowsTitlebar = ''

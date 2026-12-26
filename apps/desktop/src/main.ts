@@ -10,6 +10,7 @@ import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { adoptMovedAppImage, installLinuxAppImageEntry } from './linux-appimage-entry.ts'
+import { LINUX_NATIVE_FRAME_ARGUMENT, usesNativeLinuxFrame } from './linux-desktop.ts'
 import { fileURLToPath } from 'node:url'
 import {
   app,
@@ -292,13 +293,15 @@ function platformLoginUrl(authorizeUrl: string): string {
 }
 
 function createWindow(preload: string, show = false, primary = false): BrowserWindow {
+  const nativeLinuxFrame = process.platform === 'linux' && primary && usesNativeLinuxFrame()
   const window = new BrowserWindow({
     width: 1280,
     height: 820,
     minWidth: 520,
     minHeight: 600,
     show,
-    ...(process.platform === 'linux' && primary ? { frame: false, autoHideMenuBar: true } : {}),
+    ...(process.platform === 'linux' && primary && !nativeLinuxFrame ? { frame: false } : {}),
+    ...(process.platform === 'linux' && primary ? { autoHideMenuBar: true } : {}),
     ...(process.platform === 'win32' && primary ? {
       backgroundColor: chromeFallbackFill(),
       titleBarStyle: 'hidden' as const,
@@ -321,6 +324,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     } : {}),
     webPreferences: {
       preload,
+      ...(nativeLinuxFrame ? { additionalArguments: [LINUX_NATIVE_FRAME_ARGUMENT] } : {}),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -344,7 +348,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     // current state so a fullscreen reload does not fall back to windowed CSS.
     window.webContents.on('did-finish-load', sendFullscreen)
   }
-  if (process.platform === 'linux' && primary) {
+  if (process.platform === 'linux' && primary && !nativeLinuxFrame) {
     const sendMaximized = (): void => {
       if (!window.isDestroyed()) window.webContents.send(DESKTOP_IPC.linuxMaximized, window.isMaximized())
     }
@@ -1525,8 +1529,10 @@ async function main(): Promise<void> {
       if (action === 'minimize') { window.minimize(); return }
       if (action === 'dismiss') dismissLinuxWindow(window, businessClose)
     }
-    ipcMain.on(DESKTOP_IPC.linuxCaption, caption)
-    window.once('closed', () => { ipcMain.removeListener(DESKTOP_IPC.linuxCaption, caption) })
+    if (process.platform === 'linux' && !usesNativeLinuxFrame()) {
+      ipcMain.on(DESKTOP_IPC.linuxCaption, caption)
+      window.once('closed', () => { ipcMain.removeListener(DESKTOP_IPC.linuxCaption, caption) })
+    }
   }
   const createMainWindow = (): BrowserWindow => {
     const window = createWindow(appPreload, false, true)

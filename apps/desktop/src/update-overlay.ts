@@ -1,6 +1,7 @@
 /** Isolated update documents share their owner's native window and input lifetime. */
 import { WebContentsView, type BrowserWindow, type WebContents, type View } from 'electron'
 import type { EventEmitter } from 'node:events'
+import { usesNativeLinuxFrame } from './linux-desktop.ts'
 import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 
 /** Main-owned document with no independent native window or activation state. */
@@ -43,12 +44,13 @@ export class DesktopUpdateOverlays {
     } })
     const ownerContents = parent.webContents
     const contents = view.webContents
+    const nativeLinuxFrame = process.platform === 'linux' && usesNativeLinuxFrame()
     const input = this.inputs.get(parent) ?? { revision: 0, active: 0, get blocked() { return this.active > 0 } }
     this.inputs.set(parent, input)
     input.active++; input.revision++
     const resize = (): void => {
       const { width, height } = parent.getContentBounds()
-      const caption = process.platform === 'win32' || (process.platform === 'linux' && !parent.isFullScreen())
+      const caption = process.platform === 'win32' || (process.platform === 'linux' && !nativeLinuxFrame && !parent.isFullScreen())
       const top = caption ? WINDOWS_TITLEBAR_HEIGHT : 0
       view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) })
     }
@@ -59,7 +61,7 @@ export class DesktopUpdateOverlays {
     const destroy = (): void => { if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false }) }
     const release = (): void => {
       parent.off('resize', resize)
-      if (process.platform === 'linux') {
+      if (process.platform === 'linux' && !nativeLinuxFrame) {
         parent.off('enter-full-screen', resize)
         parent.off('leave-full-screen', resize)
       }
@@ -76,7 +78,7 @@ export class DesktopUpdateOverlays {
     parent.contentView.addChildView(view)
     resize()
     parent.on('resize', resize)
-    if (process.platform === 'linux') {
+    if (process.platform === 'linux' && !nativeLinuxFrame) {
       parent.on('enter-full-screen', resize)
       parent.on('leave-full-screen', resize)
     }

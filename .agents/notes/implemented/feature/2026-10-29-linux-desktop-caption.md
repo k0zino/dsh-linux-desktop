@@ -10,7 +10,7 @@ A native GTK frame kept a separate titlebar above the application with GTK3-styl
 
 ## Decision
 
-The Linux main window is frameless (`frame: false`, `autoHideMenuBar: true`) and uses the same 40-DIP caption as Windows. `preload-caption.ts` publishes the shared `data-windows-titlebar` marker and `--dsh-windows-titlebar-height` on Windows and Linux; layout, sidebar, fullscreen panels, settings, theme, dockkit, and app-cast read that one marker and its `--dsh-windows-content-radius`, `--dsh-windows-sidebar-width`, and `--dsh-windows-menu-start` values. macOS keeps its inset traffic lights.
+On KDE Plasma the Linux main and welcome windows keep Plasma's native server-side title bar, window controls, and outline, and close requests use the native quit path. On other Linux desktops the main window is frameless (`frame: false`, `autoHideMenuBar: true`) and uses the same 40-DIP caption as Windows; `preload-caption.ts` publishes the shared `data-windows-titlebar` marker and `--dsh-windows-titlebar-height`, which layout, sidebar, fullscreen panels, settings, theme, dockkit, and app-cast read through `--dsh-windows-content-radius`, `--dsh-windows-sidebar-width`, and `--dsh-windows-menu-start`. macOS keeps its inset traffic lights.
 
 On Linux, `linux-caption.ts` mounts shadow-DOM minimize, maximize, and close controls, and `DESKTOP_IPC.linuxCaption` forwards their actions to the main process; `linuxMaximized` publishes the window state back to the renderer. Windows keeps native overlay controls whose colors `preload-windows.ts` measures and sends over `DESKTOP_IPC.windowsAppearance`.
 

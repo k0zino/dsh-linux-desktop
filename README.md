@@ -64,7 +64,7 @@ Community packages land in `apps/desktop/.desktop-build/targets/linux-x64/artifa
 1. **Packaging**: `--build-version auto` numbers community builds from existing local artifacts in all four formats. Community builds write no updater release record.
 2. **Runtime checks**: smoke tests clear `NODE_PATH` to avoid loading modules from the build workspace. For non-ASCII build paths on Linux, the packaged check uses a temporary copy of the unpacked application.
 3. **Desktop integration**: multi-size icons and the `.desktop` entry associate running windows with the launcher. X11 also uses a window icon.
-4. **Title bar**: the Linux window uses a 40-DIP caption with native window controls and localized Application and Edit menus. KDE can also read the menu over D-Bus.
+4. **Title bar**: KDE Plasma keeps its native title bar and window controls; other Linux desktops use a 40-DIP caption with the localized Application and Edit menus.
 
 ## Known limitations
 

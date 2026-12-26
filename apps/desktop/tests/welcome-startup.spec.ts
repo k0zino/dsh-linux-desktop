@@ -196,6 +196,10 @@ it.each([['darwin', false], ['linux', false], ['win32', true]] as const)('starts
   state.hasApiKey = false
   state.operations = undefined
   state.accountState.mockResolvedValue({ status: 'signed-out', attempt: null, links: { usageUrl: '', topUpUrl: '' } })
+  vi.stubEnv('XDG_CURRENT_DESKTOP', 'GNOME')
+  vi.stubEnv('XDG_SESSION_DESKTOP', 'GNOME')
+  vi.stubEnv('DESKTOP_SESSION', 'gnome')
+  vi.stubEnv('KDE_FULL_SESSION', undefined)
   vi.stubGlobal('process', { ...process, platform, argv: updated ? ['desktop', '--updated'] : ['desktop'] })
   vi.useFakeTimers()
   vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')

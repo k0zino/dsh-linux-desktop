@@ -2,6 +2,7 @@ import type { AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-acc
 /** Localized welcome copy and write-only credential actions. */
 
 import { installLinuxCaption } from './linux-caption.ts'
+import { LINUX_NATIVE_FRAME_ARGUMENT } from './linux-desktop.ts'
 import { contextBridge, ipcRenderer } from 'electron'
 import { resolveDesktopLocale } from './locale.ts'
 import { WELCOME_IPC, type WelcomeApi, type WelcomeNotice, type WelcomeSaveResult } from './welcome-api.ts'
@@ -9,7 +10,12 @@ import { WELCOME_IPC, type WelcomeApi, type WelcomeNotice, type WelcomeSaveResul
 const prefix = '--dsh-welcome-locale='
 const locale = process.argv.find(argument => argument.startsWith(prefix))?.slice(prefix.length)
 if (locale === undefined) throw new Error('desktop welcome: missing window locale')
-if (process.platform === 'linux') installLinuxCaption(locale)
+if (process.platform === 'linux' && !process.argv.includes(LINUX_NATIVE_FRAME_ARGUMENT)) installLinuxCaption(locale)
+else if (process.platform === 'linux') {
+  const mark = (): void => { document.documentElement.dataset.linuxNativeFrame = '' }
+  if (document.documentElement !== null) mark()
+  else document.addEventListener('DOMContentLoaded', mark, { once: true })
+}
 const api: WelcomeApi = {
   ...resolveDesktopLocale(locale),
   analytics: async (eventName, attributes) => {

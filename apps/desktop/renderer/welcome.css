@@ -348,3 +348,8 @@ body {
 body:has([data-window-controls]) {
   background-color: light-dark(#fff, #18191c);
 }
+
+/* KDE draws its own titlebar; the welcome page keeps no blank DOM drag row beneath it. */
+html[data-linux-native-frame] .titlebar {
+  display: none;
+}

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveDesktopLocale } from '../src/locale.ts'
+import { LINUX_NATIVE_FRAME_ARGUMENT } from '../src/linux-desktop.ts'
 import { needsWelcome, WELCOME_IPC } from '../src/welcome-api.ts'
 
 const electron = vi.hoisted(() => ({
@@ -51,7 +52,7 @@ const operations = {
 
 describe('desktop welcome window', () => {
   it.each(['darwin', 'win32', 'linux'] as const)('keeps the %s preview fixed-size and sandboxed', (platform) => {
-    const options = welcomeWindowOptions(platform, resolveDesktopLocale('zh-CN'))
+    const options = welcomeWindowOptions(platform, resolveDesktopLocale('zh-CN'), { XDG_CURRENT_DESKTOP: 'GNOME' })
     expect(options).toMatchObject({
       width: 600, height: 700, useContentSize: true, center: true, show: false,
       resizable: false, maximizable: false, fullscreenable: false,
@@ -74,6 +75,17 @@ describe('desktop welcome window', () => {
       expect(options.vibrancy).toBeUndefined()
       expect(options.backgroundMaterial).toBeUndefined()
     }
+  })
+
+  it('leaves the Linux welcome frame and controls to KDE Plasma', () => {
+    const options = welcomeWindowOptions('linux', resolveDesktopLocale('zh-CN'), {
+      KDE_FULL_SESSION: 'true', XDG_CURRENT_DESKTOP: 'KDE',
+    })
+    expect(options).toMatchObject({ autoHideMenuBar: true })
+    expect(options).not.toHaveProperty('frame')
+    expect(options.webPreferences?.additionalArguments).toEqual([
+      '--dsh-welcome-locale=zh-CN', LINUX_NATIVE_FRAME_ARGUMENT,
+    ])
   })
 
   it('waits for its local document and blocks renderer navigation', async () => {

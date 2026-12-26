@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { DESKTOP_IPC } from '../src/ipc.ts'
+import { LINUX_NATIVE_FRAME_ARGUMENT } from '../src/linux-desktop.ts'
 import { installWorkspaceCaption } from '../src/preload-caption.ts'
 
 const send = vi.hoisted(() => vi.fn())
@@ -25,6 +26,19 @@ it.each(['darwin'] as const)('does not install Windows controls on %s', (platfor
   installWorkspaceCaption()
   expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(false)
   expect(send).not.toHaveBeenCalled()
+})
+
+it('leaves the workspace caption to the KDE native frame', () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+  process.argv.push(LINUX_NATIVE_FRAME_ARGUMENT)
+  try {
+    installWorkspaceCaption()
+  } finally {
+    process.argv.pop()
+  }
+  expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(false)
+  expect(linuxControls).not.toHaveBeenCalled()
+  expect(document.querySelector('[data-windows-menu]')).toBeNull()
 })
 
 it('shares the workspace menu on Linux without sending native overlay colors', async () => {

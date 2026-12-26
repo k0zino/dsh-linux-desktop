@@ -5,15 +5,22 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, ipcMain, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent } from 'electron'
 import type { DesktopLocale } from './locale.ts'
+import { LINUX_NATIVE_FRAME_ARGUMENT, usesNativeLinuxFrame } from './linux-desktop.ts'
 import { WELCOME_IPC, type WelcomeOperations } from './welcome-api.ts'
 
 /**
  * Resolve the fixed-size welcome window's native material and controls.
  * @param platform - operating system hosting Electron.
  * @param locale - shell-owned localized copy.
+ * @param environment - desktop-session environment; defaults to the current process environment.
  * @returns sandboxed window options with a locale-only preload.
  */
-export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopLocale): BrowserWindowConstructorOptions {
+export function welcomeWindowOptions(
+  platform: NodeJS.Platform,
+  locale: DesktopLocale,
+  environment: NodeJS.ProcessEnv = process.env,
+): BrowserWindowConstructorOptions {
+  const nativeLinuxFrame = platform === 'linux' && usesNativeLinuxFrame(environment)
   return {
     width: 600,
     height: 700,
@@ -25,7 +32,7 @@ export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopL
     show: false,
     title: locale.messages.welcomeTitle,
     backgroundColor: platform === 'darwin' || platform === 'win32' ? '#00000000' : '#FFFFFF',
-    ...(platform === 'linux' ? { frame: false, autoHideMenuBar: true } : {}),
+    ...(platform === 'linux' ? (nativeLinuxFrame ? { autoHideMenuBar: true } : { frame: false, autoHideMenuBar: true }) : {}),
     ...(platform === 'darwin' ? {
       titleBarStyle: 'hidden',
       trafficLightPosition: { x: 21, y: 21 },
@@ -39,7 +46,10 @@ export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopL
     } as const : {}),
     webPreferences: {
       preload: fileURLToPath(new URL('./preload-welcome.cjs', import.meta.url)),
-      additionalArguments: [`--dsh-welcome-locale=${locale.id}`],
+      additionalArguments: [
+        `--dsh-welcome-locale=${locale.id}`,
+        ...(nativeLinuxFrame ? [LINUX_NATIVE_FRAME_ARGUMENT] : []),
+      ],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,

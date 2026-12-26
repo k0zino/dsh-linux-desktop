@@ -10,7 +10,7 @@ Linux 主窗口沿用原生 GTK 边框时，应用上方会多出一条采用 GT
 
 ## Decision
 
-Linux 主窗口采用无边框窗口（`frame: false`、`autoHideMenuBar: true`），顶栏高度与 Windows 相同，为 40 DIP。`preload-caption.ts` 在 Windows 和 Linux 上发布共享的 `data-windows-titlebar` 标记和 `--dsh-windows-titlebar-height`；布局、侧栏、全屏面板、设置、主题、dockkit 和 app-cast 都读取这一个标记及其 `--dsh-windows-content-radius`、`--dsh-windows-sidebar-width` 和 `--dsh-windows-menu-start`。macOS 保留其内嵌红绿灯按钮。
+在 KDE Plasma 上，Linux 主窗口和欢迎窗口保留 Plasma 原生的服务端标题栏、窗口按钮和描边，关闭请求走原生退出流程。其他 Linux 桌面上，主窗口采用无边框窗口（`frame: false`、`autoHideMenuBar: true`），顶栏高度与 Windows 相同，为 40 DIP；`preload-caption.ts` 发布共享的 `data-windows-titlebar` 标记和 `--dsh-windows-titlebar-height`，布局、侧栏、全屏面板、设置、主题、dockkit 和 app-cast 通过 `--dsh-windows-content-radius`、`--dsh-windows-sidebar-width` 和 `--dsh-windows-menu-start` 读取它。macOS 保留其内嵌红绿灯按钮。
 
 在 Linux 上，`linux-caption.ts` 在 Shadow DOM 中挂载最小化、最大化和关闭控件，`DESKTOP_IPC.linuxCaption` 将操作转发给主进程，`linuxMaximized` 将窗口状态发布回渲染器。Windows 保留原生覆盖控件，由 `preload-windows.ts` 测量颜色并通过 `DESKTOP_IPC.windowsAppearance` 发送。
 
