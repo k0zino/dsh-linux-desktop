@@ -36,8 +36,19 @@ declare module '@deepseek-ai/cordis' {
 const { version: HARNESS_VERSION } = createRequire(import.meta.url)('../package.json') as { version: string }
 const KEY = credentialKey('deepseek-account-platform', 'default')
 const DEVICE = credentialKey('deepseek-account-platform', 'device')
+const PROFILE_CACHE_KEY = credentialKey('deepseek-account-platform', 'profile-cache')
 const grant = z.object({ version: z.literal(1), token: z.string().min(1), issuer: z.url() })
 const device = z.object({ id: z.uuid() })
+const profileCache = z.object({
+  version: z.literal(1),
+  token: z.string().min(1),
+  profile: z.object({
+    id: z.string().nullable(),
+    name: z.string().nullable(),
+    contact: z.string().nullable(),
+    avatarUrl: z.string().nullable(),
+  }),
+})
 
 /** Deployment-specific platform and request deadlines. */
 export interface Config {
@@ -202,8 +213,13 @@ export class DeepSeekAccount extends TypertRemoteService {
     if (record.kind !== 'grant') throw new PlatformAuthError('storage')
     const parsed = grant.safeParse(record.payload)
     if (!parsed.success) throw new PlatformAuthError('storage')
-    if (parsed.data.issuer === this.origin) return
+    if (parsed.data.issuer === this.origin) {
+      const cached = await this.readProfileCache(parsed.data.token)
+      if (cached !== undefined) this.lastProfile = { token: parsed.data.token, profile: cached }
+      return
+    }
     await this.ctx.credentials.deleteRecord(KEY)
+    await this.clearProfileCache()
   }
 
   /**
@@ -239,11 +255,15 @@ export class DeepSeekAccount extends TypertRemoteService {
     if (stored === null || lifetime.signal.aborted) return null
     const result = await this.getDetail('profile', this.detailHeaders(client), { lifetime, stored })
     if (this.detailsLifetime !== lifetime) return null
-    if (result !== null) this.cacheProfile(stored.token, result)
+    if (result !== null) await this.cacheProfile(stored.token, result)
     if (result?.status !== 'failed') return result
     // Only this same grant's last ready read may stand in for a failed refresh.
-    const cached = this.lastProfile?.token === stored.token ? this.lastProfile.profile : undefined
-    return cached ?? result
+    const cached = this.lastProfile?.token === stored.token ? this.lastProfile.profile : await this.readProfileCache(stored.token)
+    if (cached !== undefined) {
+      await this.cacheProfile(stored.token, cached)
+      return cached
+    }
+    return result
   }
 
   /**
@@ -382,12 +402,51 @@ export class DeepSeekAccount extends TypertRemoteService {
    * @param token - grant the profile was read with.
    * @param profile - profile outcome to record when it carries account data.
    */
-  private cacheProfile(token: string, profile: AccountDetails['profile']): void {
+  private async cacheProfile(token: string, profile: AccountDetails['profile']): Promise<void> {
     if (profile.status !== 'ready') return
     // Identity publishers re-read the session snapshot; wake them only when the stable ID changes.
     const previous = this.lastProfile?.profile.value.id || null
     this.lastProfile = { token, profile }
     if (previous !== (profile.value.id || null)) this.changed('identity')
+    await this.persistProfileCache(token, profile)
+  }
+
+  private async readProfileCache(token: string): Promise<Extract<AccountDetails['profile'], { status: 'ready' }> | undefined> {
+    try {
+      const record = await this.ctx.credentials.readRecord(PROFILE_CACHE_KEY)
+      if (record?.kind !== 'grant') return undefined
+      const parsed = profileCache.safeParse(record.payload)
+      if (!parsed.success || parsed.data.token !== token) return undefined
+      const { id, name, contact, avatarUrl } = parsed.data.profile
+      return { status: 'ready', value: { id: id as AccountUserId | null, name, contact, avatarUrl } }
+    } catch (_error) {
+      console.error('[deepseek-account] profile cache read failed', { reason: 'storage' })
+      return undefined
+    }
+  }
+
+  private async persistProfileCache(token: string,
+    profile: Extract<AccountDetails['profile'], { status: 'ready' }>): Promise<void> {
+    try {
+      const payload = { version: 1, token, profile: {
+        id: profile.value.id, name: profile.value.name, contact: profile.value.contact,
+        avatarUrl: profile.value.avatarUrl ?? null,
+      } }
+      await this.ctx.credentials.modifyRecord(PROFILE_CACHE_KEY, current => Promise.resolve(
+        current?.kind === 'grant' && JSON.stringify(current.payload) === JSON.stringify(payload)
+          ? undefined : { kind: 'grant', payload },
+      ))
+    } catch (_error) {
+      console.error('[deepseek-account] profile cache write failed', { reason: 'storage' })
+    }
+  }
+
+  private async clearProfileCache(): Promise<void> {
+    try {
+      await this.ctx.credentials.deleteRecord(PROFILE_CACHE_KEY)
+    } catch (_error) {
+      console.error('[deepseek-account] profile cache clear failed', { reason: 'storage' })
+    }
   }
 
   private async getDetail<K extends keyof AccountDetails>(field: K, headers: Record<string, string>,
@@ -436,6 +495,7 @@ export class DeepSeekAccount extends TypertRemoteService {
       const current = grant.parse(record.payload)
       if (current.token !== token || current.issuer !== this.origin) return this.getState()
       await this.ctx.credentials.deleteRecord(KEY)
+      await this.clearProfileCache()
       this.ctx.emit('deepseek-account/session-expired')
       this.attempt = undefined
       this.publishSignedOut()
@@ -637,6 +697,7 @@ export class DeepSeekAccount extends TypertRemoteService {
         await this.ctx.credentials.deleteRecord(KEY)
         this.revoke(parsed.data.token, platformClientHeaders(this.platform, client))
       }
+      await this.clearProfileCache()
       this.attempt = undefined
       this.publishSignedOut()
       this.changed('snapshot')

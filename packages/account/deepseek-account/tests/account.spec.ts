@@ -1191,6 +1191,30 @@ it('retains successful profile data on current failure only for the same credent
   expect(await f.account.getProfile(clientMetadata())).toBeNull()
 })
 
+it('restores a token-bound profile from durable cache after remount when the profile query fails', async () => {
+  const f = await fixture()
+  await storeAccount(f)
+  const first = await f.account.getProfile(clientMetadata())
+  expect(first).toMatchObject({ status: 'ready', value: { name: 'Test Account' } })
+  const cacheKey = credentialKey('deepseek-account-platform', 'profile-cache')
+  expect(await f.ctx.credentials.readRecord(cacheKey)).toMatchObject({
+    kind: 'grant',
+    payload: { version: 1, token: 'test-platform-grant', profile: {
+      id: 'test-user', name: 'Test Account', contact: '138****5678', avatarUrl: null,
+    } },
+  })
+  f.failProfile(true)
+  const restarted = await f.remount()
+  expect(await restarted.getProfile(clientMetadata())).toEqual(first)
+  expect(await restarted.getPlatformSession()).toMatchObject({ userId: 'test-user', token: 'test-platform-grant' })
+  await f.ctx.credentials.modifyRecord(credentialKey('deepseek-account-platform', 'default'), () => Promise.resolve({
+    kind: 'grant', payload: { version: 1, issuer: f.origin, token: 'replacement-token' },
+  }))
+  expect(await restarted.getProfile(clientMetadata())).toEqual({ status: 'failed' })
+  await restarted.signOut(clientMetadata())
+  expect(await f.ctx.credentials.readRecord(cacheKey)).toBeUndefined()
+})
+
 it.each([[], [{ currency: 'CNY', balance: '0.00' }]].map(wallets => ({ wallets })))('preserves empty or zero bonus wallets', async ({ wallets }) => {
   const f = await fixture()
   await storeAccount(f)
