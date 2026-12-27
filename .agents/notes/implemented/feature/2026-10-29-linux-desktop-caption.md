@@ -6,7 +6,7 @@ English | [中文](2026-10-29-linux-desktop-caption.zh.md)
 
 ## Problem
 
-A native GTK frame kept a separate titlebar above the application with GTK3-styled controls and square corners. Electron 44 made frameless Linux windows practical for a caption row drawn inside the application. Previously only Windows had that shared caption structure.
+A native GTK frame kept a separate titlebar above the application with GTK3-styled controls and square corners. Electron 43/44 added Linux Window Controls Overlay support that draws system-themed controls inside a frameless window while following the desktop button layout; earlier Linux work in this app had hand-drawn HTML controls instead. Previously only Windows had that shared caption structure.
 
 ## Decision
 
@@ -16,12 +16,12 @@ Because a frameless Linux window has no native menu bar, `preload-menu.ts` mount
 
 ## Alternatives considered
 
-Keeping the native GTK frame preserves the menu bar and needs no layout changes, but keeps GTK3 titlebar chrome and square corners and cannot place content beside the controls. A Linux-only marker would duplicate every caption rule and make each client package know two platforms for one presentation. Custom HTML controls on Windows would replace the desktop's own buttons, keyboard behavior, and theme icons, which the native overlay preserves.
+Keeping the native GTK frame preserves the menu bar and needs no layout changes, but keeps GTK3 titlebar chrome and square corners and cannot place content beside the controls. A Linux-only marker would duplicate every caption rule and make each client package know two platforms for one presentation. Custom HTML controls on Windows would replace the desktop's own buttons, keyboard behavior, and theme icons, which the native overlay preserves. An earlier Linux fix forced KWin server-side decorations by dropping `frame: false`; it produced an independent KDE titlebar that users rejected. Hand-drawn HTML controls likewise did not follow GNOME's button visibility or KDE's Breeze styling. Check Electron Linux WCO before adding custom window controls or forcing server-side decorations.
 
 ## Consequences
 
-The Linux window is frameless, so its outline follows the desktop environment's client-side decoration support while the preload draws the window controls. The 40-DIP caption row carries window dragging, shared caption CSS, and Desktop-owned menus, while Alt reveals no native menu row. Window controls hide in fullscreen. Ordinary Web documents receive no marker and keep their own rail; macOS presentation is unchanged.
+The Linux window is frameless. The 40-DIP caption row carries window dragging, shared caption CSS, and Desktop-owned menus, while Alt reveals no native menu row. Electron's WCO renders the window controls following the desktop button layout and theme; on KDE Plasma the `linuxNativeFrame` setting remains opt-in for the full server-side titlebar. Window controls hide in fullscreen. Ordinary Web documents receive no marker and keep their own rail; macOS presentation is unchanged.
 
 ## Testing
 
-`apps/desktop/tests/main-startup.spec.ts` covers per-platform window options, fullscreen and maximize relays, caption palette messages, menu sender validation, and Linux terminal commands. `linux-caption.client.spec.ts`, `preload-windows.client.spec.ts`, and `update-overlay.spec.ts` cover the Linux controls, shared caption marker and palette publishing, and caption clearance. Client layout, sidebar, fullscreen-panel, settings, theme, dockkit, and app-cast suites cover the shared marker and its clearance variables. Manual verification on GNOME Wayland confirmed the rounded frameless window and application-drawn controls.
+`apps/desktop/tests/main-startup.spec.ts` covers per-platform window options, fullscreen and maximize relays, caption palette messages, menu sender validation, and Linux terminal commands. `linux-window-controls.client.spec.ts`, `preload-windows.client.spec.ts`, and `update-overlay.spec.ts` cover the WCO geometry reservation, shared caption marker and palette publishing, and caption clearance. Client layout, sidebar, fullscreen-panel, settings, theme, dockkit, and app-cast suites cover the shared marker and its clearance variables. Manual verification on KDE Wayland confirmed the integrated caption with Breeze WCO buttons and no separate titlebar.

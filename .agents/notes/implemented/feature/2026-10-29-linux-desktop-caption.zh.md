@@ -6,7 +6,7 @@ Status: implemented
 
 ## Problem
 
-Linux 主窗口沿用原生 GTK 边框时，应用上方会多出一条采用 GTK3 样式控件和直角的独立标题栏。Electron 44 让无边框 Linux 窗口在应用内绘制顶栏变得可行。此前只有 Windows 具备这套共享的顶栏结构。
+Linux 主窗口沿用原生 GTK 边框时，应用上方会多出一条采用 GTK3 样式控件和直角的独立标题栏。Electron 43/44 新增了 Linux Window Controls Overlay 支持，可在无边框窗口内按桌面按钮布局绘制跟随系统主题的控件；此前本应用的 Linux 实现使用了手绘 HTML 按钮。此前只有 Windows 具备这套共享的顶栏结构。
 
 ## Decision
 
@@ -16,12 +16,12 @@ Linux 主窗口沿用原生 GTK 边框时，应用上方会多出一条采用 GT
 
 ## Alternatives considered
 
-保留原生 GTK 边框可以保留菜单栏且无需改动布局，但会保留 GTK3 标题栏外观和直角，并且无法把内容放到控件旁边。只发布 Linux 专用标记会复制全部顶栏规则，并让每个客户端包为同一种呈现感知两个平台。Windows 使用自定义 HTML 控件会取代桌面自身的按钮、键盘行为和主题图标，而原生覆盖层能保留这些行为。
+保留原生 GTK 边框可以保留菜单栏且无需改动布局，但会保留 GTK3 标题栏外观和直角，并且无法把内容放到控件旁边。只发布 Linux 专用标记会复制全部顶栏规则，并让每个客户端包为同一种呈现感知两个平台。Windows 使用自定义 HTML 控件会取代桌面自身的按钮、键盘行为和主题图标，而原生覆盖层能保留这些行为。此前的 Linux 修复通过移除 `frame: false` 强制使用 KWin 服务端装饰，结果产生了一条用户不接受的独立 KDE 标题栏；手绘 HTML 控件同样无法跟随 GNOME 的按钮可见性设置或 KDE 的 Breeze 样式。在新增自定义窗口控件或强制服务端装饰之前，先检查 Electron 的 Linux WCO。
 
 ## Consequences
 
-Linux 窗口为无边框，窗口轮廓跟随桌面环境的客户端装饰支持，窗口控件由 preload 绘制。40 DIP 高的顶栏承载窗口拖拽、共享顶栏 CSS 和 Desktop 拥有的菜单；按 Alt 不会唤出原生菜单行。全屏时隐藏窗口控件。普通 Web 文档不会获得该标记并保留自身侧轨；macOS 呈现不变。
+Linux 窗口为无边框。40 DIP 高的顶栏承载窗口拖拽、共享顶栏 CSS 和 Desktop 拥有的菜单；按 Alt 不会唤出原生菜单行。Electron 的 WCO 按桌面按钮布局和主题呈现窗口控件；在 KDE Plasma 上，`linuxNativeFrame` 设置仍作为可选项用于完整的服务端标题栏。全屏时隐藏窗口控件。普通 Web 文档不会获得该标记并保留自身侧轨；macOS 呈现不变。
 
 ## Testing
 
-`apps/desktop/tests/main-startup.spec.ts` 覆盖各平台窗口选项、全屏与最大化转发、顶栏调色板消息、菜单发送方校验和 Linux 终端命令。`linux-caption.client.spec.ts`、`preload-windows.client.spec.ts` 和 `update-overlay.spec.ts` 覆盖 Linux 控件、共享顶栏标记与调色板发布以及顶栏避让。客户端布局、侧栏、全屏面板、设置、主题、dockkit 和 app-cast 套件覆盖共享标记及其避让变量。在 GNOME Wayland 上的人工验证确认了无边框圆角窗口和应用绘制的控件。
+`apps/desktop/tests/main-startup.spec.ts` 覆盖各平台窗口选项、全屏与最大化转发、顶栏调色板消息、菜单发送方校验和 Linux 终端命令。`linux-window-controls.client.spec.ts`、`preload-windows.client.spec.ts` 和 `update-overlay.spec.ts` 覆盖 WCO 几何避让、共享顶栏标记与调色板发布以及顶栏避让。客户端布局、侧栏、全屏面板、设置、主题、dockkit 和 app-cast 套件覆盖共享标记及其避让变量。在 KDE Wayland 上的人工验证确认了一体化顶栏、Breeze WCO 按钮以及没有独立标题栏。
